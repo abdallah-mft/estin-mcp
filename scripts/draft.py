@@ -18,7 +18,7 @@ def one(row: dict) -> dict:
 
     source, path = row["source"], RAW / row["source"]
     kind = path.suffix.lower()
-    job = {"source": source, "owner": "gemini" if source.startswith(GEMINI) else "claude"}
+    job = {"source": source, "owner": "gemini" if source.startswith(GEMINI + ("BDDA-Bouglimina/",)) or "Study-guide" in source else "claude"}
     stem = Path(source).with_suffix("")
     draft = WORK / "draft" / f"{stem.as_posix()}.md"
     draft.parent.mkdir(parents=True, exist_ok=True)
