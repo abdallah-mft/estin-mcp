@@ -42,43 +42,25 @@ def letters(text: str) -> tuple[str, int]:
     return "".join(paths), x - 11
 
 
-# ---- the woven band above the footer ----
-# One sign per lozenge, as strokes around (0, 0).
-SIGNS = {
-    "z": "M0-16V16M-14-16A14.500 13 0 0 0 14-16M-14 16A14.500 13 0 0 1 14 16",
-    "e": "M-8 0H8M-4.500-10.500a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0M-4.500 10.500a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0",
-    "s": "M-14 0a14 14 0 1 0 28 0a14 14 0 1 0-28 0M-1.500 0a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0",
-    "t": "M0-16V16M-12 0H12",
-    "i": "M9.500-15-8-7.500 6 0-8 7.500 9.500 15",
-    "n": "M0-16V16",
-}
-
-
-def frieze(text="zestinz") -> str:
-    cell, edge = 100, 22  # width of a lozenge, height of the toothed border
-    width, height, y = cell * len(text), cell + 2 * edge, edge + cell / 2
-    diamond = lambda x, r: f"M{x:g} {y - r:g} {x + r:g} {y:g} {x:g} {y + r:g} {x - r:g} {y:g}Z"
+# ---- the pattern inside the big letters, which title.js uncovers under the mouse ----
+def weave(name: str) -> str:
+    """One tile, as tall as a letter, so each word is cut from one long woven belt."""
+    width, middle = 64, 60
+    diamond = lambda x, r: f"M{x:g} {middle - r:g} {x + r:g} {middle:g} {x:g} {middle + r:g} {x - r:g} {middle:g}Z"
     down = lambda x, top, half, h: f"M{x - half:g} {top:g}H{x + half:g}L{x:g} {top + h:g}Z"
-    teeth = steps = ""
-    for k in range(int(width / 12.5)):
-        x = 12.5 * k + 6.25
-        teeth += down(x, 5, 6.25, 10) + down(x, height - 5, 6.25, -10)
-    for k in range(len(text) + 1):  # between two lozenges: a triangle made of small triangles
-        for row in range(3):
-            for n in range(3 - row):
-                x = cell * k + (n - (2 - row) / 2) * 24
-                steps += down(x, edge + 5 + row * 12, 12, 12) + down(x, height - edge - 5 - row * 12, 12, -12)
-    middles = [cell * (k + .5) for k in range(len(text))]
-    signs = "".join(f'<path transform="translate({x:g} {y:g})" d="{SIGNS[letter]}"/>' for x, letter in zip(middles, text))
-    return (f'<svg class="frieze" viewBox="0 0 {width} {height}" aria-hidden="true"><path class="f1" d="{teeth}"/>'
-            f'<path class="f2" d="{steps}"/><g class="f3"><path d="M0 2H{width}M0 {edge - 3}H{width}M0 {height - edge + 3}H{width}M0 {height - 2}H{width}"/>'
-            f'<path d="{"".join(diamond(x, 47) for x in middles)}"/></g><path class="f4" d="{"".join(diamond(x, 38) for x in middles)}"/>'
-            f'<g class="f5">{signs}</g></svg>')
+    both = lambda x, top, half, h: down(x, top, half, h) + down(x, 120 - top, half, -h)
+    teeth = "".join(both(8 * k + 4, 9, 4, 9) for k in range(8))
+    steps = "".join(both(x + (n - (2 - row) / 2) * 14, 31 + 8 * row, 7, 8) for x in (0, width) for row in range(3) for n in range(3 - row))
+    lines = "".join(f"M0 {y:g}H{width}V{y + 3:g}H0Z" for y in (3, 22, 95, 114))
+    return (f'<pattern id="{name}" width="{width}" height="120" patternUnits="userSpaceOnUse" fill-rule="evenodd">'
+            f'<path class="p1" d="{lines}{diamond(32, 30)}{diamond(32, 22)}"/><path class="p2" d="{teeth}{steps}"/>'
+            f'<path class="p3" d="{diamond(32, 15)}{diamond(32, 7)}"/></pattern>')
 
 
-def word(text: str) -> str:
+def word(text: str, pattern: str) -> str:
     paths, width = letters(text)
-    return f'<svg class="word" viewBox="0 0 {width} 120" fill-rule="evenodd" aria-hidden="true">{paths}</svg>'
+    svg = f'viewBox="0 0 {width} 120" fill-rule="evenodd" aria-hidden="true"'
+    return f'<span class="word"><svg {svg}>{paths}</svg><svg class="weave" {svg} fill="url(#{pattern})">{paths}</svg></span>'
 
 
 # ---- icons, on a 24 px grid ----
@@ -253,8 +235,9 @@ def main():
                                   f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
+  <svg class="defs" aria-hidden="true">{weave("weave-1")}{weave("weave-2")}</svg>
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
-  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
+  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN", "weave-1")}{word("COURSES", "weave-1")}</span><span class="words">{word("INSIDE", "weave-2")}{word("YOUR AI", "weave-2")}</span></h1>
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>
@@ -288,9 +271,8 @@ def main():
   <p class="sent wide" role="status"></p>
 </form></details></section>
 </main>
-<div class="wrap">{frieze()}</div>
 <footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
-<script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script>
+<script src="/title.js" defer></script><script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script>
 </body></html>
 """
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
