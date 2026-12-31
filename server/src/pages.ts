@@ -3,34 +3,40 @@ import { DOMAIN } from "./env";
 
 export const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+// The pages of the sign-in. The website itself is in public/, and shares these colors.
 const STYLE = `
-:root{color-scheme:light dark;--ink:#1d1a16;--paper:#fff8ee;--card:#fff;--accent:#e8590c;--on:#fff;--soft:#6b6258;--line:#e7dccb}
-@media (prefers-color-scheme:dark){:root{--ink:#f6efe4;--paper:#1b1815;--card:#26221d;--accent:#ff8a3d;--on:#1b1815;--soft:#b5aa9b;--line:#3d362e}}
+@font-face{font-family:Anybody;src:url(/fonts/Anybody.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:swap}
+@font-face{font-family:Hanken;src:url(/fonts/HankenGrotesk.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--ink:#25115c;--purple:#5636c2;--pink:#f58cc2;--yellow:#ffdd45;--cream:#f7f0e1}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
-main{max-width:42rem;margin:0 auto;padding:3rem 1.25rem}
-main.narrow{max-width:28rem;padding-top:12vh}
-h1{font-size:2rem;line-height:1.15;margin:0 0 1rem;text-wrap:balance}
-h2{font-size:1.2rem;margin:2.2rem 0 .5rem}
-p,ol,ul{margin:0 0 1rem}ol,ul{padding-left:1.3rem}li{margin:.3rem 0}
-.soft{color:var(--soft);font-size:.95rem}
-code,pre{font:.92rem/1.5 ui-monospace,Consolas,monospace}
-pre,.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;overflow-x:auto;margin:0 0 1rem}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--pink);color:var(--ink);font:500 1.08rem/1.5 Hanken,system-ui,sans-serif;display:grid;place-items:center;padding:1.25rem}
+main{width:min(32rem,100%);background:var(--cream);border-radius:28px;padding:clamp(1.5rem,5vw,2.5rem)}
+.mark{display:block;width:4.5rem;margin:0 0 1rem}
+h1{font:900 clamp(1.8rem,1.4rem + 2vw,2.4rem)/1.02 Anybody,system-ui,sans-serif;font-stretch:90%;color:var(--purple);margin:0 0 1rem;text-wrap:balance;overflow-wrap:anywhere}
+p{margin:0 0 1rem}.soft{font-size:1rem}
+code,pre{font:500 .95rem/1.5 ui-monospace,Consolas,monospace}
+pre,.box{background:var(--yellow);border-radius:14px;padding:.8rem 1rem;margin:0 0 1rem;white-space:pre-wrap;overflow-wrap:anywhere}
 pre{user-select:all}
-button{font:600 1rem system-ui,sans-serif;padding:.75rem 1.3rem;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
-button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
-button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.row{display:flex;gap:.7rem;flex-wrap:wrap}a{color:var(--accent)}`;
+button{min-height:50px;font:800 1.1rem/1.1 Hanken,system-ui,sans-serif;padding:.6rem 1.4rem;border-radius:14px;border:0;background:transparent;color:var(--ink);cursor:pointer;box-shadow:inset 0 0 0 3px var(--ink)}
+button.main{background:var(--purple);color:var(--cream);box-shadow:none}
+button:hover{background:var(--yellow)}button.main:hover{background:var(--ink)}
+:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.row{display:flex;gap:.7rem;flex-wrap:wrap}a{color:var(--purple);font-weight:700}
+label{display:block;font-weight:700;margin:0 0 1rem}label small{font-size:1rem;font-weight:500}
+input,select,textarea{display:block;width:100%;margin-top:.3rem;min-height:48px;padding:.6rem .8rem;font:500 1.08rem/1.4 Hanken,system-ui,sans-serif;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:12px}
+textarea{min-height:9rem;resize:vertical}.trap{position:absolute;left:-99rem}`;
 
-export function page(title: string, body: string, options: { status?: number; headers?: Headers; narrow?: boolean } = {}) {
+export function page(title: string, body: string, options: { status?: number; headers?: Headers } = {}) {
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Referrer-Policy", "no-referrer");
+  // Not "no-referrer": browsers would then send "Origin: null" with our own forms, which are refused.
+  headers.set("Referrer-Policy", "same-origin");
   headers.set("X-Content-Type-Options", "nosniff");
-  if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  // No form-action: browsers apply it to redirects too, and the sign-in ends at the student's app.
+  headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>${STYLE}</style><main${options.narrow === false ? "" : ' class="narrow"'}>${body}</main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/icon.svg"><style>${STYLE}</style><main><a href="/" aria-label="ESTIN courses"><img class="mark" src="/icon.svg" alt=""></a>${body}</main></html>`,
     { status: options.status ?? 200, headers },
   );
 }
@@ -76,21 +82,33 @@ export const tokenDone = (token: string, url: string, headers: Headers) =>
     { headers },
   );
 
-export const home = (url: string) =>
+export const disconnectStart = () =>
   page(
-    "ESTIN courses for your AI",
-    `<h1>ESTIN courses, inside your AI</h1>
-<p>Connect once. Your AI can then read our lectures, exercises, past exams and corrections, and answer the way our professors teach.</p>
-<p>Address to add:</p><pre>${escape(url)}/mcp</pre>
-<h2>Claude (web, desktop, phone)</h2>
-<ol><li>On the web, open <a href="https://claude.ai/customize/connectors">Connectors</a>, then Add, then Add custom connector.</li><li>Paste the address and click Continue.</li><li>Connect, and sign in with your @${DOMAIN} account.</li></ol>
-<p class="soft">Works on the Free plan, which allows one custom connector.</p>
-<h2>ChatGPT (web)</h2>
-<ol><li>Open <a href="https://chatgpt.com/plugins">Plugins</a>, click the plus button, then Add custom MCP server.</li><li>Enter a name, paste the address as the Server URL, and choose OAuth.</li><li>Create it as a plugin, install it, and sign in with your @${DOMAIN} account.</li><li>In a chat, type <code>@</code> and pick it.</li></ol>
-<h2>Claude Code</h2><pre>claude mcp add --transport http estin ${escape(url)}/mcp</pre><p>Then type <code>/mcp</code> to sign in.</p>
-<h2>Cursor, VS Code, OpenCode and others</h2><p>Add a remote (HTTP) MCP server with the address above. If your app cannot open a sign-in page, <a href="/token">create a token</a>.</p>
-<h2>Then ask</h2>
-<ul><li>Explain chapter 2 of Problem Complexity with the professor's method.</li><li>Give me the 2025-2026 project management exam, then check my answers.</li><li>Which PERT exercises came up in past exams?</li></ul>
-<p class="soft">Read-only. For ESTIN students: only @${DOMAIN} accounts can connect. We keep your school address with your connection so access can be managed, and nothing about your questions. Made by students, not an official ESTIN service.</p>`,
-    { narrow: false, headers: new Headers({ "Cache-Control": "public, max-age=300" }) },
+    "Disconnect",
+    `<h1>Disconnect everything</h1>
+<p>This ends the access of every app you connected with your @${DOMAIN} account, and cancels your token.</p>
+<p>Sign in so we know it is you.</p>
+<form method="post"><button class="main">Disconnect with Google</button></form>`,
+  );
+
+export const FEEDBACK_KINDS = {
+  mistake: "A mistake in a course or exam",
+  missing: "A missing document",
+  files: "I have files to share",
+  problem: "Something does not work",
+  idea: "An idea",
+};
+
+export const feedback = () =>
+  page(
+    "Feedback",
+    `<h1>Tell us</h1>
+<form method="post"><label>What is it about?<select name="kind" required>${Object.entries(FEEDBACK_KINDS)
+      .map(([value, label]) => `<option value="${value}">${label}</option>`)
+      .join("")}</select></label>
+<label>Course or document <small>(optional)</small><input name="about" maxlength="200"></label>
+<label>Message<textarea name="message" required minlength="5" maxlength="2000"></textarea></label>
+<label>How to reach you <small>(optional)</small><input name="contact" maxlength="100"></label>
+<div class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+<button class="main">Send</button></form>`,
   );

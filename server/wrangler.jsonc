@@ -3,15 +3,19 @@
   "name": "estin-mcp",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  // nodejs_compat is for the MCP SDK; global_fetch_strictly_public protects client metadata fetches.
+  // global_fetch_strictly_public protects client metadata fetches.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // The public website, built by site/build.py. Other paths go to the Worker.
+  "assets": { "directory": "./public" },
   "vars": { "PUBLIC_URL": "https://estin-mcp.w-meftah.workers.dev" },
   "d1_databases": [
     { "binding": "DB", "database_name": "estin-mcp", "database_id": "0f94001c-480d-419a-a508-b49c26066936", "migrations_dir": "migrations" }
   ],
   "ratelimits": [
     { "name": "USER_LIMIT", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
-    { "name": "IP_LIMIT", "namespace_id": "4102", "simple": { "limit": 300, "period": 60 } }
+    { "name": "IP_LIMIT", "namespace_id": "4102", "simple": { "limit": 300, "period": 60 } },
+    { "name": "REGISTER_LIMIT", "namespace_id": "4103", "simple": { "limit": 20, "period": 60 } },
+    { "name": "FEEDBACK_LIMIT", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } }
   ],
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }

@@ -6,7 +6,9 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "site": "python -I site/build.py",
+    "feedback": "wrangler d1 execute DB --remote --json --command \"SELECT * FROM feedback ORDER BY id DESC LIMIT 50\""
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.5.0"

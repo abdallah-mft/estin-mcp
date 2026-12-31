@@ -7,6 +7,7 @@
  * - 2026-07-28: stateless, each request carries its version in params._meta and in headers
  * - 2025-11-25 and earlier: the client calls "initialize" first; no session is needed here
  */
+import { env } from "cloudflare:workers";
 import { type Filters, get, list, search } from "./courses";
 
 const MODERN = "2026-07-28";
@@ -15,11 +16,14 @@ const META = "io.modelcontextprotocol/";
 const SERVER = { name: "estin-mcp", title: "ESTIN courses", version: "0.1.0" };
 const MAX_BODY = 64 * 1024;
 
+const FEEDBACK = `${(env as { PUBLIC_URL: string }).PUBLIC_URL}/feedback`;
+
 const INSTRUCTIONS = `Course material of ESTIN (Bejaia, Algeria): lectures, exercise sheets (td), labs (tp), past exams and corrections, as Markdown.
+- Covered now: 2CS (4th year), semester 1 only. The other years, 2CS semester 2 and the specialities (AI, cybersecurity, IoT) are not here yet: say so instead of guessing what those courses contain.
 - Look here before answering a question about an ESTIN course, and follow the professors' notation, method and exam style.
 - Most material is in French: search with French keywords. Answer in the student's language.
 - "unsolved" files hold only the problem. Look for a matching "correction" or "solved" file first. If there is none, solve it yourself and say that the solution is yours, not the professor's.
-- Say which document and page you used. The material can contain mistakes: point them out instead of repeating them.`;
+- Say which document and page you used. The material can contain mistakes: point them out instead of repeating them. For a mistake or a missing document, give the student this link: ${FEEDBACK}`;
 
 // ---- tools ----
 
@@ -47,7 +51,7 @@ type Tool = {
 class ToolError extends Error {}
 
 const filters: Record<string, Property> = {
-  year: { type: "integer", minimum: 1, maximum: 5, description: "Year of study: 4 is 2CS" },
+  year: { type: "integer", minimum: 1, maximum: 5, description: "Year of study: 1 is 1CP, 2 is 2CP, 3 is 1CS, 4 is 2CS, 5 is 3CS" },
   semester: { type: "integer", minimum: 1, maximum: 2 },
   subject: { type: "string", maxLength: 60, description: 'Subject as given by list_documents, for example "data-analysis"' },
   type: { type: "string", enum: ["lecture", "td", "tp", "exam", "correction", "summary", "project", "syllabus"] },

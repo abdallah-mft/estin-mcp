@@ -4,6 +4,8 @@ export interface Env {
   DB: D1Database;
   USER_LIMIT: RateLimit;
   IP_LIMIT: RateLimit;
+  REGISTER_LIMIT: RateLimit;
+  FEEDBACK_LIMIT: RateLimit;
   PUBLIC_URL: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;

@@ -15,11 +15,15 @@ const URL_BASE = (globalEnv as unknown as Env).PUBLIC_URL;
 const RESOURCE = `${URL_BASE}/mcp`;
 const TOKEN_DAYS = 180;
 const DAY = 86400;
+const MAX_FORM = 32 * 1024;
 
 const redirect = (location: string, headers = new Headers()) => {
   headers.set("Location", location);
   return new Response(null, { status: 302, headers });
 };
+
+const clientIp = (request: Request) => request.headers.get("CF-Connecting-IP") ?? "local";
+const tooMany = () => new Response("Too many requests. Wait a minute.", { status: 429, headers: { "Retry-After": "60" } });
 
 const isBlocked = async (db: D1Database, email: string) =>
   (await db.prepare("SELECT 1 FROM blocked WHERE email = ?").bind(email).first()) !== null;
@@ -58,7 +62,8 @@ async function authorize(request: Request, env: Env) {
 
 async function callback(request: Request, env: Env) {
   const params = new URL(request.url).searchParams;
-  if (params.get("state")?.startsWith("token.")) return finishToken(request, env, params);
+  const direct = DIRECT.find((page) => params.get("state")?.startsWith(`${page}.`));
+  if (direct) return finishDirect(request, env, direct, params);
 
   const { request: original, data, headers } = await env.OAUTH_PROVIDER.finishUpstream<{ verifier: string }>(request);
   const code = params.get("code");
@@ -76,33 +81,78 @@ async function callback(request: Request, env: Env) {
   return redirect(redirectTo, headers);
 }
 
-const TOKEN_COOKIE = "__Host-estin-token";
+// Pages where a student signs in here directly, without an app: the state starts with the page's name.
+const DIRECT = ["token", "disconnect"] as const;
+type Direct = (typeof DIRECT)[number];
+const DIRECT_COOKIE = "__Host-estin-direct";
 
-async function startToken(request: Request, env: Env) {
-  if (request.headers.get("Origin") !== URL_BASE) return pages.message("Try again", "Open the token page and use its button.", 403);
-  const state = `token.${random()}`;
+async function startDirect(request: Request, env: Env, page: Direct) {
+  if (request.headers.get("Origin") !== URL_BASE) return pages.message("Try again", "Open the page again and use its button.", 403);
+  const state = `${page}.${random()}`;
   const verifier = random();
   const headers = new Headers({
-    "Set-Cookie": `${TOKEN_COOKIE}=${state}~${verifier}; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax`,
+    "Set-Cookie": `${DIRECT_COOKIE}=${state}~${verifier}; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax`,
   });
   return redirect(await signInUrl(env, state, verifier), headers);
 }
 
-async function finishToken(request: Request, env: Env, params: URLSearchParams) {
-  const cookie = request.headers.get("Cookie")?.match(new RegExp(`(?:^|; )${TOKEN_COOKIE}=([^;]+)`))?.[1] ?? "";
+async function finishDirect(request: Request, env: Env, page: Direct, params: URLSearchParams) {
+  const cookie = request.headers.get("Cookie")?.match(new RegExp(`(?:^|; )${DIRECT_COOKIE}=([^;]+)`))?.[1] ?? "";
   const [state, verifier] = cookie.split("~");
-  if (!verifier || state !== params.get("state")) throw new Refused("This page expired. Open the token page again.");
+  if (!verifier || state !== params.get("state")) throw new Refused("This page expired. Open it again.");
   const code = params.get("code");
   if (!code) throw new Refused("The sign-in was cancelled.");
 
   const email = await verifiedEmail(env, code, verifier);
+  const headers = new Headers({ "Set-Cookie": `${DIRECT_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
+  if (page === "disconnect") {
+    await disconnect(env, email);
+    return pages.message("Disconnected", "No app can use your account here any more. You can connect again whenever you want.", 200, headers);
+  }
   if (await isBlocked(env.DB, email)) throw new Refused("This account was blocked.");
   const token = `estin_${random()}`;
   await env.DB.prepare("INSERT OR REPLACE INTO tokens (hash, email, expires) VALUES (?, ?, ?)")
     .bind(await sha256(token), email, Math.floor(Date.now() / 1000) + TOKEN_DAYS * DAY)
     .run();
-  const headers = new Headers({ "Set-Cookie": `${TOKEN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
   return pages.tokenDone(token, URL_BASE, headers);
+}
+
+/** Ends every app connection of a student, and their personal token. */
+async function disconnect(env: Env, email: string) {
+  await env.DB.prepare("DELETE FROM tokens WHERE email = ?").bind(email).run();
+  const userId = await sha256(email);
+  let cursor: string | undefined;
+  do {
+    const page = await env.OAUTH_PROVIDER.listUserGrants(userId, { cursor });
+    for (const grant of page.items) await env.OAUTH_PROVIDER.revokeGrant(grant.id, userId);
+    cursor = page.cursor;
+  } while (cursor);
+}
+
+const FEEDBACK_PER_DAY = 300; // keeps a flood from filling the database
+
+async function saveFeedback(request: Request, env: Env) {
+  if (request.headers.get("Origin") !== URL_BASE) return pages.message("Try again", "Open the page again and use its button.", 403);
+  if (!(await env.FEEDBACK_LIMIT.limit({ key: clientIp(request) })).success) {
+    return pages.message("Too many messages", "Wait a minute, then send it again.", 429);
+  }
+  const form = await request.formData();
+  // Control characters are removed because the messages are read in a terminal.
+  const field = (name: string, max: number) =>
+    String(form.get(name) ?? "").replace(/[\p{Cc}\p{Cf}]/gu, (char) => (char === "\n" ? char : "")).trim().slice(0, max);
+  const kind = field("kind", 20);
+  const message = field("message", 2000);
+  if (!Object.hasOwn(pages.FEEDBACK_KINDS, kind) || message.length < 5) {
+    return pages.message("Nothing was sent", "Go back, choose a subject and write a few words.", 400);
+  }
+  // Hidden from people: only robots fill it. They get the same answer.
+  if (!field("website", 10)) {
+    const saved = await env.DB.prepare(
+      "INSERT INTO feedback (kind, about, message, contact) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM feedback WHERE at > datetime('now', '-1 day')) < ?",
+    ).bind(kind, field("about", 200) || null, message, field("contact", 100) || null, FEEDBACK_PER_DAY).run();
+    if (!saved.meta.changes) return pages.message("Not sent", "We received too many messages today. Please try tomorrow.", 503);
+  }
+  return pages.message("Thank you", "Your message was sent.", 200);
 }
 
 const site = {
@@ -110,11 +160,14 @@ const site = {
     const { pathname } = new URL(request.url);
     const route = `${request.method} ${pathname}`;
     try {
-      if (route === "GET /") return pages.home(URL_BASE);
       if (route === "GET /authorize" || route === "POST /authorize") return await authorize(request, env);
       if (route === "GET /callback") return await callback(request, env);
       if (route === "GET /token") return pages.tokenStart();
-      if (route === "POST /token") return await startToken(request, env);
+      if (route === "POST /token") return await startDirect(request, env, "token");
+      if (route === "GET /disconnect") return pages.disconnectStart();
+      if (route === "POST /disconnect") return await startDirect(request, env, "disconnect");
+      if (route === "GET /feedback") return pages.feedback();
+      if (route === "POST /feedback") return await saveFeedback(request, env);
       return pages.message("Page not found", "The server address ends with /mcp.", 404);
     } catch (error) {
       if (error instanceof AuthorizationError && error.redirectTo) return redirect(error.redirectTo);
@@ -151,11 +204,16 @@ const provider = new OAuthProvider<Env>({
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const { pathname } = new URL(request.url);
-    if (pathname !== "/mcp" && pathname !== "/") {
-      const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-      if (!(await env.IP_LIMIT.limit({ key: ip })).success) {
-        return new Response("Too many requests. Wait a minute.", { status: 429, headers: { "Retry-After": "60" } });
+    if (pathname !== "/mcp") {
+      if (!(await env.IP_LIMIT.limit({ key: clientIp(request) })).success) return tooMany();
+      // These pages take short forms only. Without a limit, large bodies could fill the database.
+      if (request.method === "POST") {
+        const tooLarge = Number(request.headers.get("Content-Length") ?? 0) > MAX_FORM;
+        const body = tooLarge ? null : await request.arrayBuffer(); // some clients send no length
+        if (!body || body.byteLength > MAX_FORM) return new Response("Request too large", { status: 413 });
+        request = new Request(request, { body });
       }
+      if (pathname === "/oauth/register" && !(await env.REGISTER_LIMIT.limit({ key: clientIp(request) })).success) return tooMany();
     }
     return provider.fetch(request, { ...env, OAUTH_KV: d1kv(env.DB) } as Env, ctx);
   },

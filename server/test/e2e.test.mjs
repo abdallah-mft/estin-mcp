@@ -112,8 +112,10 @@ const call = async (client, name, args = {}) => {
   return { error: result.isError, text: result.content[0].text };
 };
 const sql = (command) => new Promise((resolve, reject) => {
-  const p = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--command", command], { stdio: "ignore" });
-  p.on("exit", (code) => (code ? reject(new Error(`sql failed: ${command}`)) : resolve()));
+  const p = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--json", "--command", command], { stdio: ["ignore", "pipe", "ignore"] });
+  let out = "";
+  p.stdout.on("data", (d) => (out += d));
+  p.on("close", (code) => (code ? reject(new Error(`sql failed: ${command}`)) : resolve(JSON.parse(out)[0].results)));
 });
 const raw = (token, body, headers = {}) => fetch(`${BASE}/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token && { Authorization: `Bearer ${token}` }), ...headers }, body: JSON.stringify(body) });
 
@@ -255,4 +257,51 @@ test("personal token, refresh, and blocking a student", async () => {
     assert.equal((await browser.go(browser.google(again.headers.get("location")))).status, 403);
   } finally { await sql("DELETE FROM blocked WHERE email = 'test.student@estin.dz'"); }
   assert.equal((await raw(second, list)).status, 200);
+});
+
+test("disconnect ends every connection of that student only", async () => {
+  const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+  const mine = [await connectApp(), await connectApp()];
+  const other = { ...student, email: "other.student@estin.dz" };
+  account = other;
+  const theirs = await connectApp();
+  account = student;
+  const browser = new Browser();
+  assert.equal((await browser.go(`${BASE}/disconnect`, { method: "POST", headers: { Origin: "https://evil.example" } })).status, 403);
+  const start = await browser.go(`${BASE}/disconnect`, { method: "POST" });
+  const back = browser.google(start.headers.get("location"));
+  assert.equal((await new Browser().go(back)).status, 403); // a link stolen from another browser
+  assert.equal((await browser.go(back)).status, 200);
+  for (const auth of mine) {
+    assert.equal((await raw(auth.saved.access_token, list)).status, 401);
+    const refresh = await fetch(`${BASE}/oauth/token`, { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: auth.saved.refresh_token, client_id: auth.info.client_id }) });
+    assert.equal(refresh.status, 400);
+  }
+  assert.equal((await raw(theirs.saved.access_token, list)).status, 200);
+});
+
+test("feedback is checked, limited and stored as plain text", async () => {
+  const send = (fields, headers) => new Browser().go(`${BASE}/feedback`, { method: "POST", body: new URLSearchParams(fields), headers });
+  const page = await fetch(`${BASE}/feedback`);
+  assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
+  assert.equal(page.headers.get("referrer-policy"), "same-origin"); // see pages.ts
+  const good = { kind: "mistake", about: "TD 7", message: "e2e-test '); DROP TABLE feedback; -- \u001b[31mred", contact: "" };
+  assert.equal((await send(good, { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await send({ ...good, kind: "toString" })).status, 400);
+  assert.equal((await send({ ...good, message: " " })).status, 400);
+  assert.equal((await send({ ...good, message: "x".repeat(40000) })).status, 413);
+  assert.equal((await send(good)).status, 200);
+  assert.equal((await send({ ...good, website: "http://spam" })).status, 200); // a robot: same answer, not stored
+  const rows = await sql("SELECT message, contact FROM feedback WHERE message LIKE 'e2e-test%'");
+  assert.deepEqual(rows, [{ message: "e2e-test '); DROP TABLE feedback; -- [31mred", contact: null }]);
+  await sql("DELETE FROM feedback WHERE message LIKE 'e2e-test%'");
+  const more = await Promise.all([1, 2, 3, 4].map(() => send({ ...good, kind: "x" })));
+  assert.ok(more.some((response) => response.status === 429));
+});
+
+test("app registration is limited", async () => {
+  const register = (body) => fetch(`${BASE}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+  assert.equal((await register(JSON.stringify({ client_name: "x".repeat(40000), redirect_uris: ["https://a.example/cb"] }))).status, 413);
+  const statuses = await Promise.all(Array.from({ length: 25 }, () => register("{}").then((r) => r.status)));
+  assert.ok(statuses.includes(429));
 });
