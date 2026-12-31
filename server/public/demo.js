@@ -68,8 +68,13 @@ function clock(mine) {
 const on = (selector, value = true) => demo.querySelectorAll(selector).forEach((element) => element.classList.toggle("on", value));
 const move = (element, frames, options) => (calm.matches ? null : element.animate(frames, { ...options, duration: options.duration / SPEED }));
 const tell = (text) => { find(".say").textContent = text; };
-const hop = () => move(find(".bot-box"), [{ transform: "none" }, { transform: "translateY(-9%)" }, { transform: "none" }], { duration: 340, easing: "ease-out" });
-const eyesShut = (value) => find(".bot-box").classList.toggle("closed", value);
+const hop = () => move(find(".bot-box"), [{ transform: "none" }, { transform: "translateY(-3%)" }, { transform: "none" }], { duration: 340, easing: "ease-out" });
+function pose(name) {
+  const side = find(".side");
+  if (side.dataset.pose === name) return;
+  side.dataset.pose = name;
+  move(find(".bot-box"), [{ transform: "translateY(7%)" }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+}
 function mark(step) {
   stepButtons.forEach((button, i) => {
     if (i === step) button.setAttribute("aria-current", "step"); else button.removeAttribute("aria-current");
@@ -105,33 +110,37 @@ async function type(wait, selector) {
     await wait(17);
   }
 }
-function clear(step, tone) {
+function clear(step, robot) {
   on(".pane,.view,.result,.asks span,.field p", false);
   demo.querySelectorAll(".hot").forEach((element) => element.classList.remove("hot"));
   pointer.classList.remove("on");
-  stage.dataset.tone = tone;
   mark(step);
-  eyesShut(false);
+  pose(robot);
 }
 
-// The course tile jumps out of the bubble and lands on the answer.
-async function fetchFrom(wait, index, answer) {
-  const tile = find(`.bot-box .in-tile[style*="--i:${index}"]`);
-  const from = tile.getBoundingClientRect();
-  const to = find(answer).getBoundingClientRect();
+// The robot holds a page out, and the page lands on the answer.
+async function hand(wait) {
+  const flyer = find(".flyer");
+  const home = stage.getBoundingClientRect();
+  const from = find(".bot-box").getBoundingClientRect();
+  const to = find(".results").getBoundingClientRect();
+  const x = from.left - home.left + from.width * 0.7, y = from.top - home.top + from.height * 0.3;
+  pose("give");
+  play("servo");
+  await wait(500);
   play("toss");
-  move(tile, [
-    { transform: "none", easing: "ease-out" },
-    { transform: `translate(40px,-70px) scale(1.35) rotate(-10deg)`, offset: 0.45, easing: "ease-in" },
-    { transform: `translate(${(to.left - from.left + 40) * 100 / from.width}px,0) scale(.4) rotate(12deg)`, opacity: 1 },
+  move(flyer, [
+    { transform: `translate(${x}px,${y}px) rotate(-6deg) scale(.7)`, opacity: 1, easing: "ease-out" },
+    { transform: `translate(${(x + to.left - home.left) / 2 + 60}px,${Math.min(y, to.top - home.top) - 60}px) rotate(8deg) scale(1)`, opacity: 1, easing: "ease-in" },
+    { transform: `translate(${to.left - home.left + to.width * 0.35}px,${to.top - home.top + 30}px) rotate(-3deg) scale(1.1)`, opacity: 1 },
   ], { duration: 620 });
-  await wait(560);
+  await wait(600);
   play("land");
 }
 
 const scenes = [
   async function copyIt(wait) {
-    clear(0, "yellow");
+    clear(0, "give");
     on(".p-copy");
     find(".do-copy").textContent = "Copy the address";
     tell("Copy one address.");
@@ -143,7 +152,7 @@ const scenes = [
     await wait(1300);
   },
   async function addIt(wait) {
-    clear(1, "green");
+    clear(1, "reader");
     on(".p-app");
     play("whoosh_s");
     tell("Add it to Claude, ChatGPT or another app.");
@@ -158,7 +167,7 @@ const scenes = [
     await wait(700);
   },
   async function signIn(wait) {
-    clear(2, "pink");
+    clear(2, "reader");
     on(".p-web,.v-consent");
     play("whoosh_s");
     tell("Your browser opens. Sign in once.");
@@ -167,7 +176,8 @@ const scenes = [
     on(".v-consent", false);
     on(".v-account");
     play("pop");
-    eyesShut(true);
+    pose("away");
+    play("servo");
     tell("It never sees your password.");
     await wait(1000);
     await click(wait, ".do-account");
@@ -177,32 +187,32 @@ const scenes = [
     play("unlock");
     await wait(250);
     play("success");
-    eyesShut(false);
+    pose("reader");
     hop();
     tell("That is the whole setup.");
     await wait(2000);
   },
   async function ask(wait) {
-    clear(3, "orange");
+    clear(3, "reader");
     on(".p-ask");
     tell("Now just ask.");
     await wait(900);
     const answers = [
-      ["sort", 3, "It explains with our course.", 4],
-      ["exam", 4, "It finds past exams and corrections.", 2],
-      ["pca", 1, "It checks your work.", 5],
+      ["sort", "It explains with our course.", 4],
+      ["exam", "It finds past exams and corrections.", 2],
+      ["pca", "It checks your work.", 5],
     ];
-    for (const [name, index, text, ticks] of answers) {
+    for (const [name, text, ticks] of answers) {
       await click(wait, `[data-answer=${name}]`);
       on(".result,.asks span", false);
       on(`[data-answer=${name}]`);
       tell(text);
-      await fetchFrom(wait, index, ".results");
+      await hand(wait);
       on(`.${name}`);
       for (let i = 0; i < ticks; i++) { await wait(230); play("tick", 0.7); }
-      hop();
       play("success");
-      await wait(2600);
+      await wait(2400);
+      pose("reader");
     }
   },
 ];
