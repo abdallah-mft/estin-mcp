@@ -1,25 +1,33 @@
-// The mouse uncovers a woven pattern inside the big title. The trail closes behind it.
+// The mouse uncovers a woven pattern inside the big title, and the trail closes behind it.
+// On a touch screen, each tap opens the pattern wider, and the tap after the last one closes it.
 const hero = document.querySelector(".hero");
+const title = hero.querySelector("h1");
 const layers = [...hero.querySelectorAll(".weave")];
-const RADIUS = 125; // px
+const RADIUS = 125; // px, for a size of 1
+const SOLID = 0.55; // part of the radius that is fully open
+const TAPS = [0.22, 0.4, 1]; // part of the title that is open after each tap
 const LIFE = matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 850; // ms that a point of the trail stays open
-let target = null; // where the mouse is, or null when it left
-let head = null; // the opening that follows it: { x, y, size }
+let target = null; // where the opening goes: { x, y, size, trail }, or null to close it
+let head = null; // the opening itself: { x, y, size }
 let trail = [];
-let last = 0;
+let taps = 0;
+let last = 0; // time of the last frame, or 0 when nothing moves
 
 function frame(now) {
   const passed = Math.min(now - last, 50);
   last = now;
+  let moving = false;
   if (head) {
     if (target) {
       const follow = 1 - Math.exp(-passed / 55);
       head.x += (target.x - head.x) * follow;
       head.y += (target.y - head.y) * follow;
     }
-    head.size += ((target ? 1 : 0) - head.size) * (1 - Math.exp(-passed / 130));
+    const size = target?.size ?? 0;
+    head.size += (size - head.size) * (1 - Math.exp(-passed / 130));
+    moving = Math.abs(size - head.size) > 0.004 || (target && Math.hypot(target.x - head.x, target.y - head.y) > 0.2);
     const point = trail.at(-1);
-    if (target && (!point || Math.hypot(point.x - head.x, point.y - head.y) > 26)) trail.push({ x: head.x, y: head.y, size: head.size, at: now });
+    if (target?.trail && (!point || Math.hypot(point.x - head.x, point.y - head.y) > 26)) trail.push({ x: head.x, y: head.y, size: head.size, at: now });
     if (!target && head.size < 0.02) head = null;
   }
   trail = trail.filter((point) => now - point.at < LIFE);
@@ -35,19 +43,41 @@ function frame(now) {
       return Math.hypot(dx, dy) < size * RADIUS;
     });
     const mask = near.map(({ x, y, size }) =>
-      `radial-gradient(circle ${(size * RADIUS).toFixed(1)}px at ${(x - scrollX - box.left).toFixed(1)}px ${(y - scrollY - box.top).toFixed(1)}px,#000 55%,transparent)`);
+      `radial-gradient(circle ${(size * RADIUS).toFixed(1)}px at ${(x - scrollX - box.left).toFixed(1)}px ${(y - scrollY - box.top).toFixed(1)}px,#000 ${SOLID * 100}%,transparent)`);
     layer.style.maskImage = mask.join(",");
     layer.style.visibility = mask.length ? "visible" : "";
   });
-  if (openings.length) requestAnimationFrame(frame); else last = 0;
+  if (moving || trail.length) requestAnimationFrame(frame); else last = 0;
 }
 
-hero.addEventListener("pointermove", (event) => {
-  target = { x: event.pageX, y: event.pageY };
-  head ??= { ...target, size: 0 };
-  if (!last) {
+function go(to) {
+  target = to;
+  if (to) head ??= { x: to.x, y: to.y, size: 0 };
+  if (!last && head) {
     last = performance.now();
     requestAnimationFrame(frame);
   }
+}
+
+let touch = false; // whether the last press came from a finger
+hero.addEventListener("pointerdown", (event) => { touch = event.pointerType === "touch"; });
+hero.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "touch") return;
+  taps = 0;
+  go({ x: event.pageX, y: event.pageY, size: 1, trail: true });
 });
-for (const name of ["pointerleave", "pointercancel"]) hero.addEventListener(name, () => { target = null; });
+hero.addEventListener("pointerleave", (event) => { if (event.pointerType !== "touch") go(null); });
+
+title.addEventListener("click", ({ pageX: x, pageY: y }) => {
+  if (!touch) return;
+  if (taps === TAPS.length) {
+    taps = 0;
+    go(null);
+    return;
+  }
+  const box = title.getBoundingClientRect();
+  const farthest = Math.hypot(Math.max(x - scrollX - box.left, box.right - x + scrollX), Math.max(y - scrollY - box.top, box.bottom - y + scrollY));
+  const whole = farthest / RADIUS / SOLID;
+  go({ x, y, size: whole * TAPS[taps] });
+  taps += 1;
+});
