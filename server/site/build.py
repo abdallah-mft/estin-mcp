@@ -282,6 +282,14 @@ def icon(name: str) -> str:
     return f'<svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path d="{ICONS.get(name, ICONS["book"])}"/></svg>'
 
 
+def pane(name: str, seed: int) -> str:
+    """An icon in a window of the school: blue glass in a dark frame, on a brick-red ledge."""
+    glass = "".join(f'<path class="g{"2" if tone == 0 else "3" if tone == 1 else "1"}" style="--i:{column + row}" d="{box(40 * column + 1.5, 42 * row + 1.5, 37, 39)}"/>'
+                    for row in range(4) for column in range(6) for tone in ((3 * column + 5 * row + column * row + 2 * seed) % 5,))
+    return (f'<svg class="window" viewBox="-9 0 258 188" aria-hidden="true"><g clip-path="url(#frame)"><path class="frame" d="M0 0H240V168H0Z"/>{glass}</g>'
+            f'<path class="ledge" d="M-8 171 248 169 249 183-9 185Z"/><g transform="translate(74 38) scale(3.830)"><path class="sign {name}" fill-rule="evenodd" d="{ICONS[name]}"/></g></svg>')
+
+
 def logo(name: str) -> str:
     """Inline a logo in the current text colour."""
     svg = (Path(__file__).parent / "logos" / f"{name}.svg").read_text(encoding="utf-8")
@@ -425,7 +433,7 @@ def main():
                                   f'<g fill="#F6F2EB" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
-  <svg class="defs" aria-hidden="true">{cuts()}</svg>
+  <svg class="defs" aria-hidden="true">{cuts()}<clipPath id="frame"><path d="M1 3 239 0 240 166 0 168Z"/></clipPath></svg>
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
   <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
@@ -443,11 +451,12 @@ def main():
 <section class="courses wrap"><details><summary><span>See the modules</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6 12 17 22 6"/></svg></summary>
 {modules(documents)}
 <p>The other years and the specialities are not covered yet. <a href="#feedback">Have files to share?</a></p></details></section>
+<svg class="roof" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path class="wall" d="M0 14Q720 66 1440 10V80H0Z"/><path class="ledge" d="M0 4Q720 58 1440 0V21Q720 80 0 27Z"/></svg>
 <section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
-  <div>{icon("student")}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
-  <div>{icon("eye")}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
-  <div>{icon("quiet")}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
-  <div>{icon("leave")}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
+  <div>{pane("student", 0)}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
+  <div>{pane("eye", 1)}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
+  <div>{pane("quiet", 2)}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
+  <div>{pane("leave", 3)}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
 </dl></div></section>
 <section class="tell wrap" id="feedback"><details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
 <h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
@@ -462,7 +471,7 @@ def main():
 </form></details></section>
 </main>
 <footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
-<script src="/title.js" defer></script><script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script>
+<script src="/title.js" defer></script><script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script><script src="/windows.js" defer></script>
 </body></html>
 """
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
