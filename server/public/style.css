@@ -1,8 +1,8 @@
 /* White or black, with violet, and one warm color for what can be clicked. The sign-in pages (src/pages.ts) use the same colors. */
 @font-face { font-family:"Darker Grotesque"; src:url(fonts/DarkerGrotesque.woff2) format("woff2"); font-weight:300 900; font-display:swap; }
 @font-face { font-family:"JetBrains Mono"; src:url(fonts/JetBrainsMono.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
-:root { color-scheme:light; --night:#FFF; --coat:#F4F1F6; --raise:#E8E2ED; --raise-more:#D9CFE2; --line:#BFB2C7; --quiet:#857690; --silver:#5F5166; --text:#1A151D; --violet:#6B4E96; --skin:#DCAF97; --skin-hover:#CC987C; --warm:#B0623B; --sheet:#FFF; --sheet-back:#E8E2ED; --ink:#0B090D; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; --corner:3px 8px 3px 8px; --big-corner:5px 14px 5px 14px; --lilac:#A794C6; --peach:#D9A183; }
-:root[data-theme=black] { color-scheme:dark; --night:#0B090D; --coat:#1A151D; --raise:#2B2231; --raise-more:#3A2E43; --line:#57485C; --quiet:#806D86; --silver:#B9A6A2; --text:#EADBD0; --violet:#A48BC9; --skin-hover:#EADBD0; --warm:#DCAF97; --sheet:#EADBD0; --sheet-back:#B9A6A2; --lilac:#75629A; --peach:#B98A72; }
+:root { color-scheme:light; --night:#FFF; --coat:#F4F1F6; --raise:#E8E2ED; --raise-more:#D9CFE2; --line:#BFB2C7; --quiet:#857690; --silver:#5F5166; --text:#1A151D; --violet:#6B4E96; --skin:#DCAF97; --skin-hover:#CC987C; --warm:#B0623B; --sheet:#FFF; --sheet-back:#E8E2ED; --ink:#0B090D; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; --corner:3px 8px 3px 8px; --big-corner:5px 14px 5px 14px; --peach:#D9A183; }
+:root[data-theme=black] { color-scheme:dark; --night:#0B090D; --coat:#1A151D; --raise:#2B2231; --raise-more:#3A2E43; --line:#57485C; --quiet:#806D86; --silver:#B9A6A2; --text:#EADBD0; --violet:#A48BC9; --skin-hover:#EADBD0; --warm:#DCAF97; --sheet:#EADBD0; --sheet-back:#B9A6A2; --peach:#B98A72; }
 *,*::before,*::after { box-sizing:border-box; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--night); color:var(--text); font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif; text-align:center; }
@@ -28,9 +28,8 @@ section { padding-block:clamp(2.5rem,5vw,4rem); }
 .word path { animation:rise .45s calc(var(--i)*.035s) cubic-bezier(.2,.9,.3,1) backwards; } .words:not(.first) .word path { animation-delay:calc(.18s + var(--i)*.035s); }
 
 /* ornaments */
-.ln { fill:none; stroke:var(--lilac); stroke-width:2; stroke-linecap:square; } .mk { fill:var(--peach); }
-.frieze { opacity:.3; transition:opacity .25s; } .frieze:hover { opacity:1; }
-.frieze { display:block; width:1040px; max-width:100%; height:48px; margin:2.6rem auto 0; }
+.frieze { display:block; width:min(39rem,100%); margin:1rem auto .4rem; opacity:.3; transition:opacity .25s; } .frieze:hover { opacity:1; }
+.f1 { fill:var(--text); } .f2 { fill:var(--warm); } .f3,.f4,.f5 { fill:none; stroke-width:4; } .f3 { stroke:var(--violet); } .f4 { stroke:var(--peach); stroke-width:2.5; } .f5 { stroke:var(--text); stroke-width:4.5; }
 ::selection { background:var(--violet); color:var(--night); }
 @keyframes rise { from { opacity:0; transform-origin:0 100%; translate:0 40px; } }
 
@@ -101,9 +100,7 @@ footer { display:flex; flex-wrap:wrap; justify-content:center; gap:.2rem 2.2rem;
 @keyframes pop { from { opacity:0; transform:scale(0); } }
 @keyframes draw { from { stroke-dashoffset:1; } }
 
-@media (max-width:1080px) { .frieze { width:636px; } }
 @media (max-width:760px) {
-  .frieze { width:340px; }
   .sockets { grid-template-columns:repeat(4,minmax(0,1fr)); } dl { gap:2rem 1.5rem; }
   .stage { height:39rem; } .say { font-size:1.55rem; } .screen { width:calc(100% - 2rem); margin-bottom:1.2rem; } .big-address { font-size:2rem; } .in { padding:1.1rem; } .in h3,.view h3 { font-size:1.75rem; }
   .result { flex-direction:column; justify-content:center; text-align:center; gap:1rem; padding:1rem; } .result > div { flex:none; width:100%; } .result .art { width:min(100%,20rem); } .result h3 { font-size:1.5rem; } .source { justify-content:center; margin-top:.6rem; } .papers { width:13.6rem; height:11.6rem; } .result .papers { width:13.6rem; text-align:left; } .papers .paper { width:8rem; } .paper.two { left:4.6rem; }

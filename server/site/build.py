@@ -42,76 +42,38 @@ def letters(text: str) -> tuple[str, int]:
     return "".join(paths), x - 11
 
 
-# ---- ornaments: thin line motifs, drawn around a center point ----
-def line(*points) -> str:
-    return "M" + "L".join(f"{x:g} {y:g}" for x, y in points)
+# ---- the woven band above the footer ----
+# One sign per lozenge, as strokes around (0, 0).
+SIGNS = {
+    "z": "M0-16V16M-14-16A14.500 13 0 0 0 14-16M-14 16A14.500 13 0 0 1 14 16",
+    "e": "M-8 0H8M-4.500-10.500a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0M-4.500 10.500a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0",
+    "s": "M-14 0a14 14 0 1 0 28 0a14 14 0 1 0-28 0M-1.500 0a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0",
+    "t": "M0-16V16M-12 0H12",
+    "i": "M9.500-15-8-7.500 6 0-8 7.500 9.500 15",
+    "n": "M0-16V16",
+}
 
 
-def lozenge(x, y, r) -> str:
-    return line((x, y - r), (x + r, y), (x, y + r), (x - r, y)) + "Z"
-
-
-def dots(*centers, r=2.6) -> str:
-    return "".join(lozenge(x, y, r) for x, y in centers)
-
-
-def fringed(x, y, r, tick=5) -> str:
-    """A lozenge with three short strokes standing on each side."""
-    out = lozenge(x, y, r)
-    for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1)):
-        for t in (.25, .5, .75):
-            px, py = x + sx * r * t, y + sy * r * (1 - t)
-            out += line((px, py), (px + sx * tick * .707, py + sy * tick * .707))
-    return out
-
-
-def chevrons(x, y, count, half, gap, dx, dy) -> str:
-    """Nested V shapes that point along (dx, dy)."""
-    out = ""
-    for k in range(count):
-        cx, cy = x + dx * gap * k, y + dy * gap * k
-        out += line((cx - dx * half - dy * half, cy - dy * half - dx * half), (cx, cy), (cx - dx * half + dy * half, cy - dy * half + dx * half))
-    return out
-
-
-def branch(x, y, length, barbs, size, dx, dy) -> str:
-    """A stem with paired barbs, like an ear of wheat, growing along (dx, dy)."""
-    out = line((x, y), (x + dx * length, y + dy * length))
-    step = length / (barbs + .5)
-    for k in range(1, barbs + 1):
-        cx, cy = x + dx * step * k, y + dy * step * k
-        for side in (1, -1):
-            out += line((cx, cy), (cx - dy * side * size + dx * size, cy + dx * side * size + dy * size))
-    return out
-
-
-def hourglass(x, y, w, h) -> str:
-    return line((x - w, y - h), (x + w, y - h), (x - w, y + h), (x + w, y + h)) + "Z"
-
-
-def frieze() -> str:
-    """A row of motifs, the same on both sides of its center. style.css shows less of it on small screens, cut at the gaps."""
-    y, lines, marks = 24, fringed(520, 24, 16) + lozenge(520, 24, 8), dots((520, 24))
-    for s in (1, -1):
-        at = lambda d: 520 + s * d
-        marks += dots((at(36), y - 9), (at(36), y), (at(36), y + 9))
-        lines += branch(at(50), y, 58, 5, 7, s, 0)
-        marks += dots((at(120), y))
-        lines += line((at(136), y - 9), (at(154), y + 9)) + line((at(136), y + 9), (at(154), y - 9))
-        marks += dots((at(145), y - 11), (at(145), y + 11), (at(134), y), (at(156), y), r=2.2)
-        lines += chevrons(at(184), y, 4, 9, 8, s, 0)
-        lines += lozenge(at(240), y, 13)
-        marks += dots((at(240), y), r=4)
-        lines += hourglass(at(276), y, 9, 11)
-        marks += dots((at(276), y - 18), (at(276), y + 18), r=2.2)
-        lines += branch(at(360), y, 58, 5, 7, -s, 0)
-        marks += dots((at(372), y))
-        lines += fringed(at(400), y, 13, 4.5)
-        marks += dots((at(400), y))
-        marks += dots((at(430), y - 9), (at(430), y), (at(430), y + 9))
-        lines += chevrons(at(456), y, 4, 9, 8, s, 0)
-        marks += dots((at(496), y))
-    return f'<svg class="frieze" viewBox="0 0 1040 48" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="ln" d="{lines}"/><path class="mk" d="{marks}"/></svg>'
+def frieze(text="zestinz") -> str:
+    cell, edge = 100, 22  # width of a lozenge, height of the toothed border
+    width, height, y = cell * len(text), cell + 2 * edge, edge + cell / 2
+    diamond = lambda x, r: f"M{x:g} {y - r:g} {x + r:g} {y:g} {x:g} {y + r:g} {x - r:g} {y:g}Z"
+    down = lambda x, top, half, h: f"M{x - half:g} {top:g}H{x + half:g}L{x:g} {top + h:g}Z"
+    teeth = steps = ""
+    for k in range(int(width / 12.5)):
+        x = 12.5 * k + 6.25
+        teeth += down(x, 5, 6.25, 10) + down(x, height - 5, 6.25, -10)
+    for k in range(len(text) + 1):  # between two lozenges: a triangle made of small triangles
+        for row in range(3):
+            for n in range(3 - row):
+                x = cell * k + (n - (2 - row) / 2) * 24
+                steps += down(x, edge + 5 + row * 12, 12, 12) + down(x, height - edge - 5 - row * 12, 12, -12)
+    middles = [cell * (k + .5) for k in range(len(text))]
+    signs = "".join(f'<path transform="translate({x:g} {y:g})" d="{SIGNS[letter]}"/>' for x, letter in zip(middles, text))
+    return (f'<svg class="frieze" viewBox="0 0 {width} {height}" aria-hidden="true"><path class="f1" d="{teeth}"/>'
+            f'<path class="f2" d="{steps}"/><g class="f3"><path d="M0 2H{width}M0 {edge - 3}H{width}M0 {height - edge + 3}H{width}M0 {height - 2}H{width}"/>'
+            f'<path d="{"".join(diamond(x, 47) for x in middles)}"/></g><path class="f4" d="{"".join(diamond(x, 38) for x in middles)}"/>'
+            f'<g class="f5">{signs}</g></svg>')
 
 
 def word(text: str) -> str:
@@ -296,7 +258,6 @@ def main():
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>
-  {frieze()}
 </header>
 <main>
 <section class="connect wrap" id="connect"><h2>Plugs into your AI</h2>
