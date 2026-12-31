@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Runs the real Worker locally with a stand-in for Google, and connects with the official MCP client.
 // Needs the local database: npx wrangler d1 migrations apply DB --local, then python ../scripts/sync.py --local
 import assert from "node:assert/strict";
@@ -285,12 +286,16 @@ test("feedback is checked, limited and stored as plain text", async () => {
   const page = await fetch(`${BASE}/feedback`);
   assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
   assert.equal(page.headers.get("referrer-policy"), "same-origin"); // see pages.ts
+  const offered = [...(await page.text()).matchAll(/<option value="(\w+)"/g)].map((match) => match[1]);
+  const accepted = JSON.parse(readFileSync(new URL("../src/index.ts", import.meta.url), "utf8").match(/FEEDBACK_KINDS = (\[.*?\])/)[1]);
+  assert.deepEqual(offered, accepted);
   const good = { kind: "mistake", about: "TD 7", message: "e2e-test '); DROP TABLE feedback; -- \u001b[31mred", contact: "" };
   assert.equal((await send(good, { Origin: "https://evil.example" })).status, 403);
   assert.equal((await send({ ...good, kind: "toString" })).status, 400);
   assert.equal((await send({ ...good, message: " " })).status, 400);
   assert.equal((await send({ ...good, message: "x".repeat(40000) })).status, 413);
-  assert.equal((await send(good)).status, 200);
+  const saved = await send(good, { Accept: "application/json" }); // what feedback.js sends
+  assert.deepEqual([saved.status, await saved.json()], [200, { title: "Thank you", detail: "Your message was sent." }]);
   assert.equal((await send({ ...good, website: "http://spam" })).status, 200); // a robot: same answer, not stored
   const rows = await sql("SELECT message, contact FROM feedback WHERE message LIKE 'e2e-test%'");
   assert.deepEqual(rows, [{ message: "e2e-test '); DROP TABLE feedback; -- [31mred", contact: null }]);

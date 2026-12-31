@@ -131,10 +131,15 @@ async function disconnect(env: Env, email: string) {
 
 const FEEDBACK_PER_DAY = 300; // keeps a flood from filling the database
 
+const FEEDBACK_KINDS = ["mistake", "missing", "files", "problem", "idea"]; // the form is in site/build.py
+
 async function saveFeedback(request: Request, env: Env) {
-  if (request.headers.get("Origin") !== URL_BASE) return pages.message("Try again", "Open the page again and use its button.", 403);
+  // The form asks for JSON and stays on its page. Without JavaScript, the browser opens the answer as a page.
+  const answer = (title: string, detail: string, status: number) =>
+    request.headers.get("Accept") === "application/json" ? Response.json({ title, detail }, { status }) : pages.message(title, detail, status);
+  if (request.headers.get("Origin") !== URL_BASE) return answer("Try again", "Open the page again and use its button.", 403);
   if (!(await env.FEEDBACK_LIMIT.limit({ key: clientIp(request) })).success) {
-    return pages.message("Too many messages", "Wait a minute, then send it again.", 429);
+    return answer("Too many messages", "Wait a minute, then send it again.", 429);
   }
   const form = await request.formData();
   // Control characters are removed because the messages are read in a terminal.
@@ -142,17 +147,17 @@ async function saveFeedback(request: Request, env: Env) {
     String(form.get(name) ?? "").replace(/[\p{Cc}\p{Cf}]/gu, (char) => (char === "\n" ? char : "")).trim().slice(0, max);
   const kind = field("kind", 20);
   const message = field("message", 2000);
-  if (!Object.hasOwn(pages.FEEDBACK_KINDS, kind) || message.length < 5) {
-    return pages.message("Nothing was sent", "Go back, choose a subject and write a few words.", 400);
+  if (!FEEDBACK_KINDS.includes(kind) || message.length < 5) {
+    return answer("Nothing was sent", "Choose a subject and write a few words.", 400);
   }
   // Hidden from people: only robots fill it. They get the same answer.
   if (!field("website", 10)) {
     const saved = await env.DB.prepare(
       "INSERT INTO feedback (kind, about, message, contact) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM feedback WHERE at > datetime('now', '-1 day')) < ?",
     ).bind(kind, field("about", 200) || null, message, field("contact", 100) || null, FEEDBACK_PER_DAY).run();
-    if (!saved.meta.changes) return pages.message("Not sent", "We received too many messages today. Please try tomorrow.", 503);
+    if (!saved.meta.changes) return answer("Not sent", "We received too many messages today. Please try tomorrow.", 503);
   }
-  return pages.message("Thank you", "Your message was sent.", 200);
+  return answer("Thank you", "Your message was sent.", 200);
 }
 
 const site = {
@@ -166,7 +171,7 @@ const site = {
       if (route === "POST /token") return await startDirect(request, env, "token");
       if (route === "GET /disconnect") return pages.disconnectStart();
       if (route === "POST /disconnect") return await startDirect(request, env, "disconnect");
-      if (route === "GET /feedback") return pages.feedback();
+      if (route === "GET /feedback") return redirect("/#feedback");
       if (route === "POST /feedback") return await saveFeedback(request, env);
       return pages.message("Page not found", "The server address ends with /mcp.", 404);
     } catch (error) {

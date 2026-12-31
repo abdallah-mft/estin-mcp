@@ -207,7 +207,7 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
 def head(title: str, description: str) -> str:
     return (f'<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
             f'<meta name="description" content="{description}"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">'
-            '<meta name="theme-color" content="#0B090D"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>\n')
+            '<meta name="theme-color" content="#0B090D"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head>\n')
 
 
 def main():
@@ -217,10 +217,11 @@ def main():
                                   f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
+  <button class="theme" type="button" data-usual="Black" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>White</span></button>
   <h1><span class="sr">ESTIN courses, inside your AI</span><span class="kicker" aria-hidden="true">ESTIN courses,</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
-  <p class="fine">Free, with your @estin.dz account.</p>
+  <p class="fine">100% free, with your @estin.dz account.</p>
 </header>
 <main>
 <section class="connect wrap" id="connect"><h2>Plugs into your AI</h2>
@@ -232,17 +233,26 @@ def main():
 </section>
 <section class="courses wrap"><details><summary><span>See the modules</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6 12 17 22 6"/></svg></summary>
 {modules(documents)}
-<p>The other years and the specialities are not covered yet. <a href="/feedback">Have files to share?</a></p></details></section>
+<p>The other years and the specialities are not covered yet. <a href="#feedback">Have files to share?</a></p></details></section>
 <section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
   <div>{icon("student")}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
   <div>{icon("eye")}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
   <div>{icon("quiet")}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{icon("leave")}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
 </dl></div></section>
-<section class="tell wrap"><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p><a class="btn" href="/feedback">{icon("tell")}<span>Send feedback</span></a></section>
+<section class="tell wrap" id="feedback"><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
+<form action="/feedback" method="post">
+  <label>What is it about?<select name="kind" required><option value="mistake">A mistake in a course or exam</option><option value="missing">A missing document</option><option value="files">I have files to share</option><option value="problem">Something does not work</option><option value="idea">An idea</option></select></label>
+  <label>Course or document <small>(optional)</small><input name="about" maxlength="200"></label>
+  <label class="wide">Message<textarea name="message" required minlength="5" maxlength="2000"></textarea></label>
+  <label class="wide">How to reach you <small>(optional)</small><input name="contact" maxlength="100"></label>
+  <div class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+  <button class="btn wide">{icon("tell")}<span>Send</span></button>
+  <p class="sent wide" role="status"></p>
+</form></section>
 </main>
-<footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="/feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
-<script src="/copy.js" defer></script><script src="/demo.js" defer></script>
+<footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
+<script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script>
 </body></html>
 """
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
