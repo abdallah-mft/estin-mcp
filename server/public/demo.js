@@ -142,11 +142,11 @@ const scenes = [
   async function copyIt(wait) {
     clear(0, "give");
     on(".p-copy");
-    find(".do-copy").textContent = "Copy the address";
+    find(".do-copy span").textContent = "Copy the address";
     tell("Copy one address.");
     await wait(1000);
     await click(wait, ".do-copy");
-    find(".do-copy").textContent = "Copied";
+    find(".do-copy span").textContent = "Copied";
     play("success");
     hop();
     await wait(1300);

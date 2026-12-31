@@ -8,7 +8,7 @@ const STYLE = `
 @font-face{font-family:Grenze;src:url(/fonts/Grenze.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--ink:#17110d;--paper:#e8c394;--light:#f6e2c2}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100dvh;background:linear-gradient(#17110de0,#17110de0),url(/art/grain.webp) center/800px;color:var(--ink);font:500 1.3rem/1.35 Grenze,Georgia,serif;display:grid;place-items:center;padding:1.25rem}
+body{margin:0;min-height:100vh;min-height:100dvh;background:linear-gradient(#17110de0,#17110de0),url(/art/grain.svg) center/800px;color:var(--ink);font:500 1.3rem/1.35 Grenze,Georgia,serif;display:grid;place-items:center;padding:1.25rem}
 main{width:min(33rem,100%);background:var(--paper);border:6px solid var(--ink);border-radius:7px 12px 6px 13px;padding:clamp(1.4rem,5vw,2.4rem)}
 .mark{display:block;width:5.5rem;margin:-.4rem 0 .6rem -.4rem}
 h1{font-size:clamp(2rem,1.6rem + 2vw,2.7rem);line-height:1.02;font-weight:900;margin:0 0 .8rem;text-wrap:balance;overflow-wrap:anywhere}
@@ -34,7 +34,7 @@ export function page(title: string, body: string, options: { status?: number; he
   headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/art/icon.png"><style>${STYLE}</style><main><a href="/" aria-label="ESTIN courses"><img class="mark" src="/art/icon.png" alt=""></a>${body}</main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/art/icon.svg"><style>${STYLE}</style><main><a href="/" aria-label="ESTIN courses"><img class="mark" src="/art/icon.svg" alt=""></a>${body}</main></html>`,
     { status: options.status ?? 200, headers },
   );
 }

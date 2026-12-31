@@ -32,6 +32,7 @@ A Cloudflare Worker (free plan) with one D1 database, in `server/`.
 | `src/kv.ts` | OAuth storage on D1 |
 | `src/pages.ts` | Sign-in, token, disconnect and feedback pages |
 | `site/build.py` | Builds the website in `public/` (`npm run site`) |
+| `site/logos/` | Logos of the apps on the website |
 | `site/art/` | Draws the woodcut prints on the website (its README has the commands) |
 
 ```sh

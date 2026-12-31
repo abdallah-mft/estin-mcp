@@ -3,13 +3,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(`${process.argv[2]}/`)("playwright-core");
 const SHOTS = {
-  read: { scene: 0, w: 1200, h: 1300, cam: [0.5, 0.95, 6.2], aim: [0, 1.22, 0.2], zoom: 2.0 },
-  reader: { scene: 0, w: 1200, h: 1300, cam: [0.5, 0.95, 6.2], aim: [0, 1.22, 0.2], zoom: 2.0 },
-  away: { scene: 1, w: 1250, h: 1100, cam: [0.5, 1.2, 6.2], aim: [0, 1.36, 0], zoom: 2.2 },
-  give: { scene: 2, w: 1400, h: 1100, cam: [0.3, 1.2, 6.6], aim: [0.42, 1.36, 0.2], zoom: 2.1 },
+  read: { scene: 0, w: 1200, h: 1400, cam: [1.1, 1.3, 9.4], aim: [0, 0.36, 0.3], zoom: 1.84 },
+  reader: { scene: 0, w: 1000, h: 1300, cam: [1.1, 1.3, 9.4], aim: [0, 0.36, 0.3], zoom: 1.94 },
+  away: { scene: 1, w: 1000, h: 1300, cam: [0.7, 1.0, 9.4], aim: [0, 0.36, 0], zoom: 1.94 },
+  give: { scene: 2, w: 1100, h: 1300, cam: [0.5, 1.0, 9.4], aim: [0.2, 0.36, 0], zoom: 1.94 },
   lock: { scene: 3, w: 900, h: 1000, cam: [0, 0.5, 5], aim: [0, 0, 0], zoom: 1.85 },
   books: { scene: 4, w: 1200, h: 900, cam: [0, 0.9, 5], aim: [0, -0.1, 0], zoom: 1.75 },
 };
+for (const shot of Object.values(SHOTS)) { shot.w *= 2; shot.h *= 2; } // woodcut.py expects this size
 const only = process.argv.slice(4);
 const browser = await chromium.launch({ channel: "chrome", args: [`--use-angle=${process.env.ANGLE ?? "gl"}`, "--enable-gpu", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage();

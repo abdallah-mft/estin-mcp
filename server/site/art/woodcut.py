@@ -1,12 +1,14 @@
-"""Turn the layers from render.mjs into two-tone woodcut prints: python woodcut.py <layers folder> <output folder> <names>"""
+"""Turn the layers from render.mjs into two-tone woodcut prints, as vector shapes: python woodcut.py <layers folder> <output folder> <names>"""
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+import potrace
 from PIL import Image
 
-SCALE = 1.5
+SCALE = .75  # of the size of the layers
+FINE = {"lock": 17, "books": 17}  # carved lines per unit of the scene; fewer when the camera is far
 GRAIN = {"read"}  # drawings printed on a block with a wood background
 
 
@@ -89,13 +91,14 @@ def cut(folder, name):
     tone, ident, carve, depth, normal, solid = load(folder, name)
     size = [int(n * SCALE) for n in tone.shape]
     zoom = lambda a, method=Image.BILINEAR: resize(a, size, method)
-    # Edges first, on the clean layers.
-    part = (spread(ident) != spread(ident, np.minimum)) & solid
+    # Edges first, on the clean layers at half size.
+    mask, ident2, depth, normal = (a[::2, ::2] for a in (solid, ident, depth, normal))
+    part = (spread(ident2) != spread(ident2, np.minimum)) & mask
     jump = (spread(depth) - spread(depth, np.minimum)) > .09
     fold = sum(spread(normal[..., i]) - spread(normal[..., i], np.minimum) for i in range(3)) > 1.1
-    edge = zoom(blur(((part | jump | fold) & solid).astype(np.float32), 1.0))
+    edge = zoom(blur(((part | jump | fold) & mask).astype(np.float32), 1.0))
     solid = zoom(solid.astype(np.float32)) > .5
-    tone = zoom(blur(tone, 1.2))
+    tone = zoom(blur(tone, 2.4))
     bright = zoom((ident == 4).astype(np.float32)) > .5
     dark = zoom((ident == 3).astype(np.float32)) > .5
     carve = zoom(carve, Image.NEAREST)
@@ -103,7 +106,7 @@ def cut(folder, name):
     unit = shape[1] / 1000  # sizes below are for a print 1000 wide
 
     # A gouge leaves tapered cuts: line width follows the light, and breaks up along the way.
-    phase = carve * 17 + noise(shape, (90 * unit, 90 * unit), 1) * .5
+    phase = carve * FINE.get(name, 11) + noise(shape, (90 * unit, 90 * unit), 1) * .5
     rough = noise(shape, (26 * unit, 26 * unit), 2) * .16 + noise(shape, (7 * unit, 7 * unit), 3) * .06
     light = np.clip((tone + rough - .20) / .42, 0, 1)
     paper = wave(phase) < light * 1.08
@@ -143,28 +146,47 @@ def cut(folder, name):
     return ink, blur(shown, .7)
 
 
-INK, PAPER = np.array([23, 17, 13]), np.array([232, 195, 148])
+INK, PAPER = "#17110D", "#E8C394"
 
 
-def save(path, ink, shown, width):
-    color = PAPER + (INK - PAPER) * ink[..., None]
-    image = Image.fromarray(np.dstack([color, shown * 255]).round().astype(np.uint8), "RGBA")
-    image.resize((width, round(image.height * width / image.width)), Image.LANCZOS).save(path, quality=72, method=6)
-    print(path.name, path.stat().st_size // 1024, "KB")
+def trace(mask, smallest):
+    """Outline a mask as one SVG path, in whole pixels relative to the last point."""
+    out = []
+    for curve in potrace.Bitmap(~mask).trace(turdsize=smallest, alphamax=1.0, opttolerance=.5):
+        x, y = round(curve.start_point.x), round(curve.start_point.y)
+        out.append(f"M{x} {y}")
+        for segment in curve.segments:
+            points = (segment.c,) if segment.is_corner else (segment.c1, segment.c2)
+            steps = [(round(p.x) - x, round(p.y) - y) for p in (*points, segment.end_point)]
+            if segment.is_corner:
+                (ax, ay), (bx, by) = steps
+                steps = [(ax, ay), (bx - ax, by - ay)]
+            out.append(("l" if segment.is_corner else "c") + " ".join(f"{a} {b}" for a, b in steps).replace(" -", "-"))
+            x, y = round(segment.end_point.x), round(segment.end_point.y)
+        out.append("z")
+    return "".join(out)
+
+
+def save(path, ink, shown):
+    height, width = ink.shape
+    ink, shown = ink > .5, shown > .5
+    path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" fill-rule="evenodd">'
+                    f'<path fill="{PAPER}" d="{trace(shown, 40)}"/><path fill="{INK}" d="{trace(ink & shown, 7)}"/></svg>', encoding="utf-8", newline="\n")
+    print(path.name, width, height, path.stat().st_size // 1024, "KB")
 
 
 def main():
     source, target = Path(sys.argv[1]), Path(sys.argv[2])
     for name in sys.argv[3:]:
         if name == "grain":  # a bare block, for backgrounds
-            block = wood((1500, 1000), 12).astype(np.float32)
-            save(target / "grain.webp", blur(block, 1.2) > .5, np.ones(block.shape), 800)
-        elif name == "icon":  # the robot's head, from a print made before
-            head = Image.open(target / "give.webp").convert("RGBA").crop((200, 62, 506, 368))
-            head.paste((0, 0, 0, 0), (0, 270, 306, 306))  # the shoulders
-            head.resize((192, 192), Image.LANCZOS).quantize(32).save(target / "icon.png", optimize=True)
+            block = blur(wood((1500, 1000), 12).astype(np.float32), 1.2)
+            save(target / "grain.svg", block, np.ones(block.shape))
+        elif name == "icon":  # the robot's head
+            ink, shown = (layer[30:560, 480:1010].copy() for layer in cut(source, "give"))
+            shown[-24:] = 0  # the neck
+            save(target / "icon.svg", ink, shown)
         else:
-            save(target / f"{name}.webp", *cut(source, name), 1100 if name in GRAIN else 900)
+            save(target / f"{name}.svg", *cut(source, name))
 
 
 main()

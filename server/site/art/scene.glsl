@@ -60,6 +60,16 @@ void sheet(vec3 p, vec3 o, float a) { p -= o; p.xy *= rot(a); p.xz *= rot(.25); 
   float head = max(abs(p.x + .08) - .19, abs(p.y - .4) - .035);
   U(box(p, vec3(.36, .52, .012), .008), (ln < .012 || head < 0.) ? 3. : 22., p.y); }
 
+void leg(vec3 p, vec3 hip, vec3 knee, vec3 ankle) {
+  p.x = abs(p.x); float t;
+  float d = cone(p, hip, knee, .23, .19, t); U(d, 11., t * length(knee - hip));
+  U(length(p - knee) - .23, 12., p.y + p.z);
+  d = cone(p, knee, ankle, .19, .16, t); U(d, 13., t * length(ankle - knee));
+  vec3 b = p - ankle - vec3(.02, -.2, .16);
+  U(box(b, vec3(.25, .17, .42), .1), 5., b.z + b.y * .5); U(box(b + vec3(0, .15, 0), vec3(.28, .045, .45), .03), 3., b.z);
+}
+
+void books(vec3 p);
 void robot(vec3 p) {
   float yaw = -.42, pitch = -.27, shut = 0.;
   if (scene == 1) { yaw = 2.75; pitch = -.05; }
@@ -73,14 +83,16 @@ void robot(vec3 p) {
   U(torus((p - vec3(0, 1.36, .02)).xzy, .3, .075), 9., atan(p.x, p.z) * .4);
   U(cyl(p - vec3(0, .02, 0), .52 + .02 * sin(p.y * 42.), .3, .02), 7., p.y);
   if (scene == 0) {
+    leg(p, vec3(.3, -.1, .1), vec3(.56, -.06, 1.), vec3(.5, -.95, 1.06)); books(p + vec3(0, .97, -.05));
     arm(p, 1., vec3(1.3, .32, .3), vec3(.98, .52, .98), vec3(.82, .62, 1.12));
     arm(p, -1., vec3(-1.3, .32, .3), vec3(-.98, .52, .98), vec3(-.82, .62, 1.12));
     book(p); vec3 m = vec3(abs(p.x), p.yz); float t;
     for (int i = 0; i < 4; i++) { float y = .43 + float(i) * .115; U(cone(m, vec3(.78, y, 1.14), vec3(.5, y + .035, 1.26), .055, .046, t), 15., m.x); }
-  } else if (scene == 1) {
+  } else leg(p, vec3(.3, -.2, 0), vec3(.4, -.92, .1), vec3(.42, -1.5, 0));
+  if (scene == 1) {
     arm(p, 1., vec3(1.32, .3, .1), vec3(1.2, -.3, .3), vec3(1.18, -.5, .34));
     arm(p, -1., vec3(-1.32, .3, .1), vec3(-1.2, -.3, .3), vec3(-1.18, -.5, .34));
-  } else {
+  } else if (scene == 2) {
     arm(p, 1., vec3(1.36, .36, .25), vec3(1.5, .78, .95), vec3(1.5, .92, 1.08));
     arm(p, -1., vec3(-1.32, .3, .1), vec3(-1.2, -.3, .3), vec3(-1.18, -.5, .34));
     sheet(p, vec3(1.5, 1.38, 1.18), -.12); float t;
@@ -99,7 +111,7 @@ void padlock(vec3 p) {
   for (int i = 0; i < 4; i++) { vec2 c = vec2(i < 2 ? .5 : -.5, (i == 0 || i == 2) ? -.02 : -.68); U(length(p - vec3(c, .32)) - .05, 2., p.y); }
 }
 
-void books(vec3 p) { // a pile, with a letter leaning on it
+void books(vec3 p) { // a pile
   vec3 q; float y = -.95;
   for (int i = 0; i < 5; i++) {
     float f = float(i), h = i == 1 || i == 3 ? .13 : .18, w = 1.05 - .07 * f + (i == 2 ? .14 : 0.);

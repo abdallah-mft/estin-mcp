@@ -5,6 +5,7 @@ data/
 *.zip
 *.mp4
 *.mp3
+!server/public/demo.mp3
 .env*
 .dev.vars
 .wrangler/
