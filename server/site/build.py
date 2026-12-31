@@ -259,8 +259,8 @@ def main():
   <div>{icon("quiet")}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{icon("leave")}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
 </dl></div></section>
-<section class="tell wrap" id="feedback"><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
-<details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
+<section class="tell wrap" id="feedback"><details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
+<h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
 <form action="/feedback" method="post">
   <label>What is it about?<select name="kind" required><option value="mistake">A mistake in a course or exam</option><option value="missing">A missing document</option><option value="files">I have files to share</option><option value="problem">Something does not work</option><option value="idea">An idea</option></select></label>
   <label>Course or document <small>(optional)</small><input name="about" maxlength="200"></label>

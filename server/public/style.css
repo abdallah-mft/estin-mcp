@@ -59,7 +59,7 @@ th:first-child { padding-left:0; text-align:left; } tbody th { font-weight:700; 
 
 .security { background:var(--coat); padding-block:0; } .security .wrap { padding-block:clamp(2.2rem,4.5vw,3.4rem); }
 dl { display:grid; grid-template-columns:1fr 1fr; gap:2.2rem 3rem; max-width:52rem; margin:2rem auto 0; } dl .icon { width:2rem; height:2rem; margin-bottom:.4rem; fill:var(--violet); } dt { font-size:1.4rem; line-height:1.15; font-weight:800; } dd { max-width:34ch; margin:.3rem auto 0; color:var(--silver); text-wrap:balance; } dd a { color:var(--text); }
-.tell > p { margin:.5rem 0 1.5rem; } .tell [open] summary { display:none; } .tell form { animation:drop .3s cubic-bezier(.2,.9,.3,1); }
+.tell h2 + p { margin:.5rem 0 1.5rem; } .tell [open] summary { display:none; } .tell h2,.tell h2 + p,.tell form { animation:drop .3s cubic-bezier(.2,.9,.3,1); }
 form { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; width:min(44rem,100%); margin-inline:auto; } .wide { grid-column:1/-1; }
 label { font-weight:700; text-align:left; } label small { font-size:1.15rem; font-weight:600; color:var(--silver); }
 input,select,textarea { display:block; width:100%; min-height:50px; margin-top:.3rem; padding:.45rem .9rem .55rem; border:2px solid var(--line); border-radius:var(--corner); background:var(--coat); color:var(--text); font:600 1.3rem/1.3 "Darker Grotesque",system-ui,sans-serif; } textarea { min-height:8.5rem; resize:vertical; }
