@@ -1,10 +1,8 @@
 """Build public/index.html: python -I server/site/build.py
 
 Run it after adding documents: the page counts them from data/index.json.
-The prints in public/art come from site/art (see the README there); the frames there are made here.
 """
 import json
-import random
 import re
 from collections import Counter
 from pathlib import Path
@@ -15,7 +13,7 @@ URL = "https://estin-mcp.w-meftah.workers.dev/mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
 ELEARN = "https://estin-elearn.w-meftah.workers.dev"
 
-# Hand-cut block letters on a 120 px tall grid: (width, outline points, hole).
+# Block letters on a 120 px tall grid: (width, outline points, hole).
 LETTERS = {
     "A": (104, "30,3 73,0 104,117 66,120 61,99 42,98 38,117 0,120", "M52 36 62 73 43 75Z"),
     "D": (97, "0,0 70,3 95,24 92,98 72,118 2,120", "M37 34 55 37 58 83 39 87Z"),
@@ -30,42 +28,21 @@ LETTERS = {
 }
 
 
-def ragged(points: list, rng, step: float = 13, depth: float = 1.2, still=lambda x, y: False) -> str:
-    """An outline cut by hand: every edge gets small slips of the knife. still(x, y) marks points that must not move."""
-    out = []
-    for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
-        parts = max(1, round(((bx - ax) ** 2 + (by - ay) ** 2) ** .5 / step))
-        for i in range(parts):
-            t = (i + (rng.uniform(-.3, .3) if i else 0)) / parts
-            x, y = ax + (bx - ax) * t, ay + (by - ay) * t
-            slip = 0 if still(x, y) else depth
-            out.append(f"{x + rng.uniform(-slip, slip):.1f} {y + rng.uniform(-slip, slip):.1f}")
-    return "M" + "L".join(out) + "Z"
-
-
-def word(text: str) -> str:
-    rng, x, paths = random.Random(7), 0, []
+def letters(text: str) -> tuple[str, int]:
+    x, paths = 0, []
     for letter in text:
         if letter == " ":
             x += 36
             continue
         width, points, hole = LETTERS[letter]
-        outline = [tuple(map(float, pair.split(","))) for pair in points.split()]
-        numbers = list(map(float, re.findall(r"[\d.]+", hole)))
-        path = ragged(outline, rng) + (ragged(list(zip(numbers[::2], numbers[1::2])), rng, 14, .8) if hole else "")
-        paths.append(f'<path transform="translate({x})" d="{path}"/>')
+        paths.append(f'<path transform="translate({x})" d="M{points.replace(" ", "L")}Z{hole}"/>')
         x += width + 11
-    return f'<svg class="word" viewBox="-3 -3 {x - 5} 126" fill-rule="evenodd" aria-hidden="true">{"".join(paths)}</svg>'
+    return "".join(paths), x - 11
 
 
-def frame(name: str, fill: str) -> None:
-    """A square frame for border-image: the corners stay, the sides repeat, so they start and end straight."""
-    rng = random.Random(3)
-    square = lambda a: [(a, a), (360 - a, a), (360 - a, 360 - a), (a, 360 - a)]
-    joint = lambda x, y: any(abs(v - at) < 9 for v in (x, y) for at in (36, 324))
-    outer, inner = ragged(square(5), rng, 19, 2.8, joint), ragged(square(18), rng, 17, 2.8, joint)
-    (OUT / "art" / f"{name}.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">'
-        f'<path fill="{fill}" d="{outer}"/><path fill="#17110D" fill-rule="evenodd" d="{outer}{inner}"/></svg>', encoding="utf-8", newline="\n")
+def word(text: str) -> str:
+    paths, width = letters(text)
+    return f'<svg class="word" viewBox="0 0 {width} 120" fill-rule="evenodd" aria-hidden="true">{paths}</svg>'
 
 
 # ---- icons, on a 24 px grid ----
@@ -147,52 +124,26 @@ def apps() -> str:
             copied = f"code-{key}"
             box = f'<pre id="{copied}">{code}</pre>'
         label = "Copy the address" if not code else "Copy this"
-        panels.append(f'<article id="{key}" class="cut light">{logo(mark)}<div><h3>{name}</h3><p>{note}</p>{listed}{box}'
-                      + ("" if key == "gemini" else f'<button class="btn" type="button" data-copy="{copied}">{icon("copy")}<span>{label}</span></button>') + "</div></article>")
-    cable = ('<svg class="lead-in" viewBox="0 0 120 120" aria-hidden="true"><path class="cable" d="M4 104C44 108 22 60 62 60"/>'
-             '<g transform="translate(62 60)"><path d="M0-12 20-15 27-7 27 8 20 15 0 12Z"/><path d="M26-9h13v5H26ZM26 4h13v5H26Z"/></g></svg>')
-    return f'<div class="strip">{cable}<ul class="sockets">{sockets}</ul></div><div class="panels">{"".join(panels)}</div>'
-
-
-# ---- what is covered ----
-LANES = ("AI", "Cybersecurity", "IoT")  # specialities, from 2CS semester 2
-
-
-def coverage(documents) -> str:
-    ready = {(d["year"], d["semester"]) for d in documents}
-    count = Counter(d["year"] for d in documents)
-
-    def cell(kind: str, name: str, year: int, done: bool) -> str:
-        state = f"{count[year]} documents" if done else "Not yet"
-        return f'<li class="{kind}{" ready" if done else ""}"><b>{name}</b><span>{state}</span></li>'
-
-    cells = [cell("whole", name, year, any(y == year for y, _ in ready)) for year, name in ((1, "1CP"), (2, "2CP"), (3, "1CS"))]
-    cells.append(cell("whole", "2CS <small>semester 1</small>", 4, (4, 1) in ready))
-    # Row by row on wide screens, year by year for screen readers and phones.
-    cells += [cell(f"lane c{column} r{row}", f"{name}<br>{lane}", 0, False)
-              for column, name in ((5, "2CS semester 2"), (6, "3CS")) for row, lane in enumerate(LANES, 1)]
-    return f'<ul class="map">{"".join(cells)}</ul>'
+        panels.append(f'<article id="{key}"><h3>{logo(mark)}{name}</h3><p>{note}</p>{listed}{box}'
+                      + ("" if key == "gemini" else f'<button class="btn" type="button" data-copy="{copied}">{icon("copy")}<span>{label}</span></button>') + "</article>")
+    return f'<ul class="sockets">{sockets}</ul><div class="panels">{"".join(panels)}</div>'
 
 
 # ---- modules ----
-KINDS = {"lecture": ("lecture", "lectures"), "td": ("TD", "TDs"), "tp": ("TP", "TPs"), "exam": ("exam", "exams"),
-         "correction": ("correction", "corrections"), "other": ("other", "others")}
+KINDS = (("lecture", "Lectures"), ("td", "TD"), ("tp", "TP"), ("exam", "Exams"), ("correction", "Corrections"))
 
 
 def modules(documents) -> str:
-    rows = []
-    for subject, total in Counter(d["subject"] for d in documents).most_common():
-        count = Counter(d["type"] if d["type"] in KINDS else "other" for d in documents if d["subject"] == subject)
-        said = ", ".join(f"{count[k]} {KINDS[k][count[k] > 1]}" for k in KINDS if count[k])
-        rows.append(f"<li>{icon(subject)}<h3>{subject.replace('-', ' ').title()}</h3><p>{total} documents: {said}</p></li>")
-    return f'<ul class="modules">{"".join(rows)}</ul>'
+    count = Counter((d["subject"], d["type"]) for d in documents)
+    cell = lambda n: f"<td>{n}</td>" if n else '<td class="none">0</td>'
+    rows = "".join(f'<tr><th scope="row"><span>{icon(subject)}{subject.replace("-", " ").title()}</span></th>'
+                   + "".join(cell(count[subject, kind]) for kind, _ in KINDS) + "</tr>"
+                   for subject in sorted({d["subject"] for d in documents}))
+    heads = "".join(f'<th scope="col">{name}</th>' for _, name in KINDS)
+    return f'<table><thead><tr><th scope="col">2CS, semester 1</th>{heads}</tr></thead><tbody>{rows}</tbody></table>'
 
 
 # ---- animated demo (demo.js plays it) ----
-def art(name: str, width: int, height: int, extra: str = "") -> str:
-    return f'<img src="/art/{name}.svg" width="{width}" height="{height}" alt=""{extra}>'
-
-
 BAR = '<div class="bar"><i></i><i></i><i></i><span>{}</span></div>'
 CHECK = '<svg class="check" viewBox="0 0 48 48"><path pathLength="1" d="M9 26 20 37 40 12"/></svg>'
 SOURCE = f'<p class="source">{icon("book")}<span>{{}}</span></p>'
@@ -217,7 +168,6 @@ STEPS = (("Copy", "Copy the server address."), ("Add", "Add it as a connector in
          ("Sign in", "Sign in with your @estin.dz account."), ("Ask", "Ask about any course, TD, TP or exam."))
 NAV = "".join(f'<button type="button">{icon(mark)}<span>{i}. {name}</span></button>' for i, ((name, _), mark) in enumerate(zip(STEPS, ("copy", "plug", "key", "ask")), 1))
 PLAIN = "".join(f"<li>{text}</li>" for _, text in STEPS)
-LAZY = ' loading="lazy"'
 
 DEMO = f"""<ol class="plain">{PLAIN}</ol>
     <div id="demo" class="demo" role="group" aria-label="Animated demo" hidden>
@@ -228,8 +178,8 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
           <button type="button" class="sound" aria-pressed="false"><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M2 8h6l7-6v20l-7-6H2Z"/><path class="waves" d="M19 8q3 4 0 8M23 4q7 8 0 16"/><path class="mute" d="M20 8l8 8M28 8l-8 8"/></svg><span>Sound off</span></button>
         </div>
       </div>
-      <div class="stage cut" aria-hidden="true">
-        <div class="side" data-pose="give"><p class="say">Copy one address.</p><div class="bot-box">{art("give", 1650, 1950, ' class="give"')}{art("reader", 1500, 1950, ' class="reader"')}{art("away", 1500, 1950, ' class="away"')}</div></div>
+      <div class="stage" aria-hidden="true">
+        <p class="say">Copy one address.</p>
         <div class="screen">
           <div class="pane p-copy"><p class="big-address">{URL.removeprefix("https://").replace("w-meftah", "<wbr>w-meftah").replace("/mcp", "<wbr>/mcp")}</p><span class="btn do-copy">{icon("copy")}<span>Copy the address</span></span></div>
           <div class="pane p-app win">{BAR.format("Your AI app")}<div class="in">
@@ -238,7 +188,7 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
             <div class="field"><span>Server address</span><p class="f-url"><code>{URL.replace("workers.dev", "<wbr>workers.dev")}</code></p></div>
             <span class="btn do-add">Add</span></div></div>
           <div class="pane p-web win">{BAR.format("Your browser")}<div class="in">
-            <div class="view v-consent"><h3>Connect to ESTIN courses?</h3><p>It can read the course material. It cannot change anything.</p><span class="btn do-continue">{logo("google")}Continue with Google</span></div>
+            <div class="view v-consent"><h3>Connect to ESTIN courses?</h3><p>It can read the course material.<br>It cannot change anything.</p><span class="btn do-continue">{logo("google")}Continue with Google</span></div>
             <div class="view v-account"><h3>Choose an account</h3><div class="account do-account"><i>S</i><span>Your school account<em>you@estin.dz</em></span></div></div>
             <div class="view v-done">{CHECK}<h3>Connected</h3></div></div></div>
           <div class="pane p-ask">
@@ -249,7 +199,6 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
               <div class="result pca"><div class="art">{SCATTER}</div><div><h3>Your first axis is right</h3>{SOURCE.format("Data Analysis, TD 7 and its correction")}</div></div>
             </div></div>
         </div>
-        {paper("", LINES + GANTT, "flyer")}
         <svg class="hint" viewBox="0 0 40 48"><path d="M5 3 36 27 21 29 29 44 21 47 14 32 4 42Z"/></svg>
       </div>
       <p class="fine">Demo with sample answers.</p>
@@ -258,23 +207,21 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
 def head(title: str, description: str) -> str:
     return (f'<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
             f'<meta name="description" content="{description}"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">'
-            '<meta name="theme-color" content="#E8C394"><link rel="icon" href="/art/icon.svg"><link rel="preload" href="/fonts/Grenze.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>\n')
+            '<meta name="theme-color" content="#0B090D"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/Grenze.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>\n')
 
 
 def main():
     documents = json.loads((ROOT / "data" / "index.json").read_text(encoding="utf-8"))
-    for name, fill in (("frame", "none"), ("frame-light", "#F6E2C2")):
-        frame(name, fill)
+    mark, _ = letters("E")
+    (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#A48BC9" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
+                                  f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
-<header class="hero"><div class="wrap">
-  <div class="pitch">
-    <h1><span class="sr">ESTIN courses, inside your AI</span><span class="kicker" aria-hidden="true">ESTIN courses,</span>{word("INSIDE")}{word("YOUR AI")}</h1>
-    <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
-    <div class="address cut light"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
-    <p class="fine">Free, with your @estin.dz account. 2CS semester 1 for now.</p>
-  </div>
-  {art("read", 1800, 2100, ' class="poster" fetchpriority="high"').replace('alt=""', 'alt="Woodcut of a robot sitting on a pile of books and reading"')}
-</div></header>
+<header class="hero wrap">
+  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="kicker" aria-hidden="true">ESTIN courses,</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
+  <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
+  <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
+  <p class="fine">Free, with your @estin.dz account.</p>
+</header>
 <main>
 <section class="connect wrap" id="connect"><h2>Plugs into your AI</h2>
   {apps()}
@@ -283,19 +230,18 @@ def main():
 <section class="how wrap"><h2>Four steps</h2>
     {DEMO}
 </section>
-<section class="security" id="security"><div class="wrap">{art("lock", 1350, 1500, LAZY)}<div><h2>Security</h2><dl>
+<section class="courses wrap"><details><summary><span>See the modules</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6 12 17 22 6"/></svg></summary>
+{modules(documents)}
+<p>The other years and the specialities are not covered yet. <a href="/feedback">Have files to share?</a></p></details></section>
+<section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
   <div>{icon("student")}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
   <div>{icon("eye")}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
   <div>{icon("quiet")}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{icon("leave")}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
-</dl></div></div></section>
-<section class="tell"><div class="wrap"><div><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p></div><a class="btn" href="/feedback">{icon("tell")}<span>Send feedback</span></a></div>
-<details class="wrap"><summary>{icon("book")}<span>Which courses are inside?</span></summary>
-{coverage(documents)}
-<p>The other years and the specialities are not covered yet. <a href="/feedback">Have files to share?</a></p>
-{modules(documents)}</details></section>
+</dl></div></section>
+<section class="tell wrap"><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p><a class="btn" href="/feedback">{icon("tell")}<span>Send feedback</span></a></section>
 </main>
-<footer><div class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}estin-elearn</a><a href="/feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></div></footer>
+<footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="/feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
 <script src="/copy.js" defer></script><script src="/demo.js" defer></script>
 </body></html>
 """
