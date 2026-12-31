@@ -421,8 +421,8 @@ def head(title: str, description: str) -> str:
 def main():
     documents = json.loads((ROOT / "data" / "index.json").read_text(encoding="utf-8"))
     mark, _ = letters("E")
-    (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#A48BC9" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
-                                  f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
+    (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#FFC61A" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
+                                  f'<g fill="#5B21C7" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
   <svg class="defs" aria-hidden="true">{cuts()}</svg>
