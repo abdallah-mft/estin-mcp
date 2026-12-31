@@ -114,16 +114,6 @@ def frieze() -> str:
     return f'<svg class="frieze" viewBox="0 0 1040 48" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="ln" d="{lines}"/><path class="mk" d="{marks}"/></svg>'
 
 
-def column() -> str:
-    """The tall motif on each side of the hero."""
-    x = 50
-    parts = [chevrons(x, 34, 3, 11, 8, 0, -1), line((x, 40), (x, 58)), fringed(x, 84, 26, 7) + lozenge(x, 84, 15),
-             line((x, 110), (x, 122)), branch(x, 122, 58, 5, 9, 0, 1)]
-    marks = dots((x, 8), (x, 84), (x - 38, 84), (x + 38, 84), (x - 26, 58), (x + 26, 58), (x - 26, 110), (x + 26, 110), (x, 190), r=3.2)
-    drawn = "".join(f'<path class="ln" style="--i:{i}" pathLength="1" d="{d}"/>' for i, d in enumerate(parts))
-    return f'<svg class="column" viewBox="0 0 100 200" aria-hidden="true">{drawn}<path class="mk" d="{marks}"/></svg>'
-
-
 def word(text: str) -> str:
     paths, width = letters(text)
     return f'<svg class="word" viewBox="0 0 {width} 120" fill-rule="evenodd" aria-hidden="true">{paths}</svg>'
@@ -303,7 +293,6 @@ def main():
 <header class="hero wrap">
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
   <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
-  {column()}{column()}
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>

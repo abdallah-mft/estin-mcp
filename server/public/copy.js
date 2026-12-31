@@ -15,10 +15,6 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       getSelection().addRange(range);
       done = document.execCommand("copy");
     }
-    const hero = document.querySelector(".hero");
-    hero.classList.remove("copied");
-    void hero.offsetWidth; // restarts the animation on a second click
-    hero.classList.add("copied");
     text.textContent = done ? "Copied" : "Press Ctrl+C";
     clearTimeout(timer);
     timer = setTimeout(() => { text.textContent = label; }, 3000);
