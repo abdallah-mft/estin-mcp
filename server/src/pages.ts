@@ -90,7 +90,7 @@ export const home = (url: string) =>
 <h2>Claude Code</h2><pre>claude mcp add --transport http estin ${escape(url)}/mcp</pre><p>Then type <code>/mcp</code> to sign in.</p>
 <h2>Cursor, VS Code, OpenCode and others</h2><p>Add a remote (HTTP) MCP server with the address above. If your app cannot open a sign-in page, <a href="/token">create a token</a>.</p>
 <h2>Then ask</h2>
-<ul><li>Explain chapter 2 of Problem Complexity with the professor's method.</li><li>Give me the 2024-2025 project management exam, then check my answers.</li><li>Which PERT exercises came up in past exams?</li></ul>
+<ul><li>Explain chapter 2 of Problem Complexity with the professor's method.</li><li>Give me the 2025-2026 project management exam, then check my answers.</li><li>Which PERT exercises came up in past exams?</li></ul>
 <p class="soft">Read-only. For ESTIN students: only @${DOMAIN} accounts can connect. We keep your school address with your connection so access can be managed, and nothing about your questions. Made by students, not an official ESTIN service.</p>`,
     { narrow: false, headers: new Headers({ "Cache-Control": "public, max-age=300" }) },
   );
