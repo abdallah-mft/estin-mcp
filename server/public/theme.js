@@ -3,7 +3,7 @@ const root = document.documentElement;
 const bar = document.querySelector("meta[name=theme-color]");
 function paint(black) {
   if (black) root.dataset.theme = "black"; else delete root.dataset.theme;
-  if (bar) bar.content = black ? "#0C0714" : "#FFFFFF";
+  if (bar) bar.content = black ? "#0B090D" : "#FFFFFF";
   const button = document.querySelector(".theme");
   if (!button) return;
   button.hidden = false;
