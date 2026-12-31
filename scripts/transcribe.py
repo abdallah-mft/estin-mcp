@@ -1,6 +1,6 @@
 """Write a rough transcript of each audio/video source to work/draft/<name>.md, locally.
 
-uv run --no-project --with faster-whisper python -I scripts/transcribe.py
+uv run --no-project --python 3.12 --with faster-whisper --with "av<15" --no-build-package av python -I scripts/transcribe.py
 """
 import json
 from pathlib import Path
