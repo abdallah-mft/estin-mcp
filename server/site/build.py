@@ -43,24 +43,214 @@ def letters(text: str) -> tuple[str, int]:
 
 
 # ---- the pattern inside the big letters, which title.js uncovers under the mouse ----
-def weave(name: str) -> str:
-    """One tile, as tall as a letter, so each word is cut from one long woven belt."""
-    width, middle = 64, 60
-    diamond = lambda x, r: f"M{x:g} {middle - r:g} {x + r:g} {middle:g} {x:g} {middle + r:g} {x - r:g} {middle:g}Z"
-    down = lambda x, top, half, h: f"M{x - half:g} {top:g}H{x + half:g}L{x:g} {top + h:g}Z"
-    both = lambda x, top, half, h: down(x, top, half, h) + down(x, 120 - top, half, -h)
-    teeth = "".join(both(8 * k + 4, 9, 4, 9) for k in range(8))
-    steps = "".join(both(x + (n - (2 - row) / 2) * 14, 31 + 8 * row, 7, 8) for x in (0, width) for row in range(3) for n in range(3 - row))
-    lines = "".join(f"M0 {y:g}H{width}V{y + 3:g}H0Z" for y in (3, 22, 95, 114))
-    return (f'<pattern id="{name}" width="{width}" height="120" patternUnits="userSpaceOnUse" fill-rule="evenodd">'
-            f'<path class="p1" d="{lines}{diamond(32, 30)}{diamond(32, 22)}"/><path class="p2" d="{teeth}{steps}"/>'
-            f'<path class="p3" d="{diamond(32, 15)}{diamond(32, 7)}"/></pattern>')
+# Every letter has its own motif and every word its own border. A motif gets the letter's width
+# and middle, stays between y = 26 and 94, and returns shapes by class: p1 to p3 are filled
+# paths, s1 to s3 are (path, stroke width).
+def poly(*points) -> str:
+    return "M" + " ".join(f"{x:g} {y:g}" for x, y in points) + "Z"
 
 
-def word(text: str, pattern: str) -> str:
+def open_line(*points) -> str:
+    return "M" + " ".join(f"{x:g} {y:g}" for x, y in points)
+
+
+def lozenge(x, y, rx, ry=None) -> str:
+    ry = ry or rx
+    return poly((x, y - ry), (x + rx, y), (x, y + ry), (x - rx, y))
+
+
+def triangle(x, y, half, height) -> str:
+    """Base centered on (x, y), tip `height` lower."""
+    return poly((x - half, y), (x + half, y), (x, y + height))
+
+
+def box(x, y, width, height) -> str:
+    return f"M{x:g} {y:g}h{width:g}v{height:g}h{-width:g}Z"
+
+
+def corners(width, size) -> str:
+    return "".join(poly((x, y), (x + sx * size, y), (x, y + sy * size)) for x, sx in ((0, 1), (width, -1)) for y, sy in ((26, 1), (94, -1)))
+
+
+def fringed(w, c):
+    sticks = "".join(f"M{c + sx * t:g} {60 + sy * (35 - t):g}l{sx * 7} {sy * 7}" for t in (4, 11, 18, 25, 32) for sx in (1, -1) for sy in (1, -1))
+    return {"p1": lozenge(c, 60, 35) + lozenge(c, 60, 27), "s1": (sticks, 3), "p3": lozenge(c, 60, 20), "p2": lozenge(c, 60, 10) + corners(w, 17)}
+
+
+def waves(w, c):
+    line = lambda y: open_line(*((11 * k - 6, y + (8 if k % 2 else -8)) for k in range(12)))
+    return {"s1": (line(37) + line(83), 7), "s2": (line(52.3), 7), "s3": (line(67.6), 7)}
+
+
+def chain(w, c):
+    return {"p1": "".join(lozenge(c, y, 17, 13) + lozenge(c, y, 10, 7.5) for y in (39, 65, 91)), "p3": "".join(lozenge(c, y, 6, 4.5) for y in (39, 65, 91)),
+            "p2": "".join(poly((x, y - 11), (x + s * 13, y), (x, y + 11)) for x, s in ((c - 23, 1), (c + 23, -1)) for y in (26, 52, 78)),
+            "s2": (f"M{c - 27} 0V40M{c + 27} 0V40", 4)}
+
+
+def branch(w, c):
+    return {"s1": (f"M{c} 28V94" + "".join(open_line((c - 17, y - 13), (c, y), (c + 17, y - 13)) for y in range(47, 95, 11)), 4.5),
+            "p2": lozenge(c, 31, 7)}
+
+
+def checks(w, c):
+    spots = [(i, j) for i in range(-2, 3) for j in range(-2, 3)]
+    tile = lambda i, j: lozenge(c + 7.4 * (i + j), 60 + 7.4 * (i - j), 7.4)
+    return {"p1": "".join(tile(i, j) for i, j in spots if (i + j) % 2 == 0 and (i, j) != (0, 0)), "p2": "".join(tile(i, j) for i, j in spots if (i + j) % 2),
+            "p3": tile(0, 0) + corners(w, 26) + corners(w, 14)}
+
+
+def nested(w, c):
+    line = lambda x: open_line((x + 40, 20), (x, 60), (x + 40, 100))
+    return {"s1": (line(6) + line(57), 8), "s2": (line(23) + line(74), 8), "s3": (line(40) + line(91), 8)}
+
+
+def stairs(w, c):
+    def shape(n):
+        side = [(9.6 * (n - k), 7 * (k + d)) for k in range(n) for d in (0, 1)]
+        half = [(x, -y) for x, y in reversed(side)] + side
+        return poly(*((c + x, 60 + y) for x, y in half), *((c - x, 60 + y) for x, y in reversed(half)))
+    return {"p1": shape(5) + shape(4), "p2": shape(3), "p3": shape(1) + "".join(box(x, y, 9, 7) for x in (0, w - 9) for y in (26, 87))}
+
+
+def ladders(w, c):
+    line = lambda x: open_line(*((x + (5 if k % 2 else -5), 24 + 9 * k) for k in range(9)))
+    xs = [9 + 13 * k for k in range(7)]
+    return {f"s{n + 1}": ("".join(line(x) for x in xs[n::3]), 5.5) for n in range(3)}
+
+
+def field(w, c):
+    row = lambda y, shift: "".join(triangle(c + 18 * k + shift, y, 9, 15) for k in range(-3, 4))
+    return {"p1": row(27, 0) + row(78, 9), "p2": row(44, 9), "p3": row(61, 0)}
+
+
+def star(w, c):
+    def shape(size):
+        return poly(*((c + x * size, 60 + y * size) for x, y in ((0, -1), (.29, -.71), (.71, -.71), (.71, -.29), (1, 0), (.71, .29), (.71, .71), (.29, .71), (0, 1), (-.29, .71), (-.71, .71), (-.71, .29), (-1, 0), (-.71, -.29), (-.71, -.71), (-.29, -.71))))
+    return {"p2": shape(36) + shape(25), "p1": lozenge(c, 60, 17) + lozenge(c, 60, 8), "p3": "".join(lozenge(c + x, 60 + y, 8) for x in (-38, 38) for y in (-26, 0, 26))}
+
+
+def combs(w, c):
+    teeth = lambda y: "".join(box(3 + 9 * k, y, 4, 11) for k in range(11))
+    return {"p1": "".join(box(0, y, w, 5) for y in (27, 51, 75)), "p2": teeth(35) + teeth(83), "p3": teeth(59)}
+
+
+def net(w, c):
+    lines = "".join(f"M{c + x} {y1}l{s * 120} 120" for x in range(-168, 169, 24) for s, y1 in ((1, 0), (-1, 0)))
+    spot = lambda x, y: lozenge(c + x, y, 6.5)
+    return {"s1": (lines, 3.5), "p2": "".join(spot(24 * k, y) for k in (-2, -1, 0, 1, 2) for y in (36, 84)), "p3": "".join(spot(24 * k, 60) for k in (-2, -1, 0, 1, 2)) + "".join(spot(24 * k + 12, y) for k in (-2, -1, 0, 1) for y in (48, 72))}
+
+
+def crossed(w, c):
+    side = lambda s, x, size: poly((c + s * x, 60 - size), (c + s * x, 60 + size), (c + s * (x - size), 60))
+    return {"s1": (f"M{c - 44} 16L{c + 44} 104M{c + 44} 16L{c - 44} 104", 9), "p2": triangle(c, 26, 23, 23) + triangle(c, 26, 11, 11) + triangle(c, 94, 23, -23) + triangle(c, 94, 11, -11),
+            "p3": side(1, 48, 34) + side(1, 46, 18) + side(-1, 48, 34) + side(-1, 46, 18)}
+
+
+def twins(w, c):
+    return {"p3": "".join(lozenge(c, y, 34, 17) + lozenge(c, y, 23, 11.5) for y in (43, 77)), "p1": "".join(lozenge(c, y, 14, 7) for y in (43, 77)),
+            "p2": "".join(poly((x, 46), (x + s * 27, 60), (x, 74)) + poly((x, 26), (x + s * 26, 26), (x, 39)) + poly((x, 94), (x + s * 26, 94), (x, 81)) for x, s in ((0, 1), (w, -1)))}
+
+
+def snake(w, c):
+    return {"s1": (open_line(*((c + (12 if k % 2 else -12), 14 + 15.4 * k) for k in range(7))), 8), "p3": "".join(lozenge(c + (16 if k % 2 else -16), 29.4 + 15.4 * k, 6) for k in range(5))}
+
+
+def halves(w, c):
+    at = lambda r: lozenge(0, 60, r) + lozenge(w, 60, r)
+    return {"p1": at(44) + at(34), "p2": at(26), "p3": at(12) + triangle(c, 26, 15, 13) + triangle(c, 94, 15, -13)}
+
+
+def pyramids(w, c):
+    stack = lambda x, y, s: "".join(box(x - 4 * n, y + s * 7 * n - (7 if s < 0 else 0), 8 * n, 7) for n in range(4, 0, -1))
+    return {"p1": "".join(stack(x, 94 + 7, -1) for x in (c - 36, c, c + 36)), "p2": "".join(stack(x, 26 - 7, 1) for x in (c - 36, c, c + 36)),
+            "p3": "".join(lozenge(x, 60, 6) for x in (c - 36, c, c + 36)), "s3": (f"M{c - 27} 60h18M{c + 9} 60h18M{c - 60} 60h15M{c + 45} 60h15", 3)}
+
+
+def columns(w, c):
+    flags = lambda x, s: "".join(poly((x, y), (x + s * 13, y + 7), (x, y + 14)) for y in range(27, 92, 16))
+    return {"p1": flags(4, 1) + flags(w - 4, -1), "p2": flags(36, -1) + flags(w - 36, 1), "s3": (f"M1.500 24V96M{w - 1.5} 24V96M39 24V96M{w - 39} 24V96", 4), "p3": lozenge(c, 87, 6)}
+
+
+def hourglass(w, c):
+    side = lambda s: poly((c + s * 51, 30), (c + s * 51, 90), (c + s * 14, 60)) + poly((c + s * 51, 45), (c + s * 51, 75), (c + s * 32, 60))
+    return {"p1": triangle(c, 26, 36, 32) + triangle(c, 33, 19, 16) + triangle(c, 94, 36, -32) + triangle(c, 87, 19, -16), "p3": side(1) + side(-1) + triangle(c, 33, 9, 8) + triangle(c, 87, 9, -8), "p2": lozenge(c, 60, 8)}
+
+
+def four(w, c):
+    spots = [(x, y) for x in (c - 26, c + 26) for y in (43, 77)]
+    return {"p2": "".join(lozenge(x, y, 22, 16) + lozenge(x, y, 14, 10) for x, y in spots), "p3": "".join(lozenge(x, y, 8, 6) for x, y in spots),
+            "p1": "".join(lozenge(x, y, 5) for x in (c, c - 47, c + 47) for y in (27, 60, 93))}
+
+
+def beads(w, c):
+    row = lambda y, shift: "".join(lozenge(c + 15 * k + shift, y, 6.5) for k in range(-4, 5))
+    return {"p1": row(35, 0) + row(85, 0), "p3": row(60, 7.5), "s2": ("".join(f"M0 {y}H{w}" for y in (45, 50, 70, 75)), 2.5)}
+
+
+def tiles(w, c):
+    spots = [(i, j) for i in range(10) for j in range(6) if (i + j) % 2]
+    tile = lambda i, j: box(c - 55 + 11 * i, 27 + 11 * j, 11, 11)
+    return {"p1": "".join(tile(i, j) for i, j in spots if (i - j) % 4 == 1), "p2": "".join(tile(i, j) for i, j in spots if (i - j) % 4 == 3)}
+
+
+def tent(w, c):
+    line = lambda y: open_line((c - 60, y + 78), (c, y), (c + 60, y + 78))
+    return {"s1": (line(14) + line(68), 9), "s2": (line(32) + line(86), 9), "s3": (line(50), 9)}
+
+
+def spears(w, c):
+    return {"p1": triangle(c, 27, 17, 15) + triangle(c, 63, 17, 15), "p3": triangle(c, 45, 17, 15) + triangle(c, 81, 17, 15), "p2": "".join(lozenge(c + s * 17, y, 5) for s in (1, -1) for y in (42, 60, 78))}
+
+
+def border(kind: str, width: int, x: int):
+    """The band at the top of a letter, mirrored at the bottom. It runs on from one letter to the next."""
+    both = lambda draw: draw(lambda y: y) + draw(lambda y: 120 - y)
+    steps = lambda size: ((k, k * size - x % (2 * size)) for k in range(int(width / size) + 4))
+    bars = lambda *ys: both(lambda f: "".join(poly((0, f(a)), (width, f(a)), (width, f(b)), (0, f(b))) for a, b in ys))
+    if kind == "teeth":
+        return {"p1": bars((3, 6), (20, 23)), "p2": both(lambda f: "".join(poly((at, f(9)), (at + 8, f(9)), (at + 4, f(18))) for _, at in steps(8)))}
+    if kind == "zigzag":
+        return {"p3": bars((2, 5), (20, 22)), "s2": (both(lambda f: open_line(*((at, f(9 if k % 2 else 16)) for k, at in steps(7)))), 3.5)}
+    if kind == "checks":
+        return {"p1": bars((2, 5), (19, 22)), "p3": both(lambda f: "".join(poly((at, f(y)), (at + 5, f(y)), (at + 5, f(y + 5)), (at, f(y + 5))) for k, at in steps(5) for y in (7 + 5 * (k % 2),)))}
+    if kind == "slashes":
+        return {"p3": bars((3, 5), (20, 22)), "p2": both(lambda f: "".join(poly((at, f(18)), (at + 5, f(18)), (at + 11, f(7)), (at + 6, f(7))) for _, at in steps(11)))}
+    return {"p2": bars((3, 6), (20, 22)), "p1": both(lambda f: "".join(lozenge(at, f(13), 5) for _, at in steps(12)))}
+
+
+BELTS = {
+    "ESTIN": [("teeth", fringed), ("teeth", waves), ("teeth", hourglass), ("teeth", branch), ("teeth", checks)],
+    "COURSES": [("zigzag", nested), ("zigzag", stairs), ("zigzag", ladders), ("zigzag", field), ("zigzag", star), ("zigzag", combs), ("zigzag", net)],
+    "INSIDE": [("checks", chain), ("checks", crossed), ("checks", twins), ("checks", snake), ("checks", halves), ("checks", pyramids)],
+    "YOUR AI": [("slashes", beads), ("slashes", four), ("slashes", columns), ("slashes", tiles), ("beads", tent), ("beads", spears)],
+}
+
+
+def cuts() -> str:
+    """The shape of each letter, used to cut its motif."""
+    return "".join(f'<clipPath id="cut-{name}"><path clip-rule="evenodd" d="M{points.replace(" ", "L")}Z{hole}"/></clipPath>' for name, (_, points, hole) in LETTERS.items())
+
+
+def word(text: str) -> str:
     paths, width = letters(text)
     svg = f'viewBox="0 0 {width} 120" fill-rule="evenodd" aria-hidden="true"'
-    return f'<span class="word"><svg {svg}>{paths}</svg><svg class="weave" {svg} fill="url(#{pattern})">{paths}</svg></span>'
+    x, belt, motifs = 0, "", iter(BELTS[text])
+    for letter in text:
+        if letter == " ":
+            x += 36
+            continue
+        wide = LETTERS[letter][0]
+        edge, motif = next(motifs)
+        shapes = ""
+        for part in (motif(wide, wide / 2), border(edge, wide, x)):
+            if shapes:  # the border covers what runs out of the motif
+                shapes += f'<path d="{box(0, 0, wide, 24)}{box(0, 96, wide, 24)}"/>'
+            for name, d in part.items():
+                shapes += f'<path class="{name}" d="{d}"/>' if isinstance(d, str) else f'<path class="{name}" stroke-width="{d[1]}" d="{d[0]}"/>'
+        belt += f'<g transform="translate({x})" clip-path="url(#cut-{letter})">{shapes}</g>'
+        x += wide + 11
+    return f'<span class="word"><svg {svg}>{paths}</svg><svg class="weave" {svg}>{belt}</svg></span>'
 
 
 # ---- icons, on a 24 px grid ----
@@ -235,9 +425,9 @@ def main():
                                   f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
-  <svg class="defs" aria-hidden="true">{weave("weave-1")}{weave("weave-2")}</svg>
+  <svg class="defs" aria-hidden="true">{cuts()}</svg>
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
-  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN", "weave-1")}{word("COURSES", "weave-1")}</span><span class="words">{word("INSIDE", "weave-2")}{word("YOUR AI", "weave-2")}</span></h1>
+  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>
