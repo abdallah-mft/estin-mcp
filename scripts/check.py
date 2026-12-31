@@ -1,6 +1,6 @@
 """Check every cleaned file and write data/index.json.
 
-python -I scripts/check.py [claude|gemini]
+python -I scripts/check.py [claude|opencode]
 """
 import json
 import re

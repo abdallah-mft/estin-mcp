@@ -3,7 +3,7 @@
 Goal: a student's AI can read a whole chapter or exam and solve exercises from it, in the professor's own wording and notation.
 
 ## Inputs
-- `work/jobs.json`: every source file, its owner (`claude` or `gemini`), its draft and page images.
+- `work/jobs.json`: every source file, its owner (`claude` or `opencode`), its draft and page images.
 - `work/draft/...md`: automatic text extraction. A starting point only; formulas, tables, columns and reading order are often broken.
 - `work/pages/.../pNNN.png`: the real page. It wins over the draft whenever they differ.
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW, WORK = ROOT / "raw", ROOT / "work"
-GEMINI = ("Cloud Computing/", "Fundamentals of Data Science/", "Project Management/", "Software Engineering/", "Technical English 2/")
+OPENCODE = ("Cloud Computing/", "Fundamentals of Data Science/", "Project Management/", "Software Engineering/", "Technical English 2/")
 
 
 def one(row: dict) -> dict:
@@ -18,7 +18,7 @@ def one(row: dict) -> dict:
 
     source, path = row["source"], RAW / row["source"]
     kind = path.suffix.lower()
-    job = {"source": source, "owner": "gemini" if source.startswith(GEMINI + ("BDDA-Bouglimina/",)) or "Study-guide" in source else "claude"}
+    job = {"source": source, "owner": "opencode" if source.startswith(OPENCODE + ("BDDA-Bouglimina/",)) or "Study-guide" in source else "claude"}
     stem = Path(source).with_suffix("")
     draft = WORK / "draft" / f"{stem.as_posix()}.md"
     draft.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +47,7 @@ def one(row: dict) -> dict:
         shutil.copy2(path, target)
         return job | {"images": target.relative_to(ROOT).as_posix()}
     else:
-        return job | {"owner": "gemini", "media": path.relative_to(ROOT).as_posix()}
+        return job | {"owner": "claude", "media": path.relative_to(ROOT).as_posix()}
     draft.write_text(text, encoding="utf-8")
     return job | {"draft": draft.relative_to(ROOT).as_posix()}
 
@@ -57,6 +57,6 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(6) as pool:
         jobs = list(pool.map(one, rows))
     (WORK / "jobs.json").write_text(json.dumps(jobs, indent=1, ensure_ascii=False), encoding="utf-8")
-    for owner in ("claude", "gemini"):
+    for owner in ("claude", "opencode"):
         mine = [j for j in jobs if j["owner"] == owner and "skip" not in j]
         print(owner, len(mine), "files,", sum(j.get("pages", 1) for j in mine), "pages")
