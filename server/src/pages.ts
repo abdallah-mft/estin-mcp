@@ -5,10 +5,10 @@ export const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#
 
 // The pages of the sign-in. The website itself is in public/, and shares these colors.
 const STYLE = `
-@font-face{font-family:Grenze;src:url(/fonts/Grenze.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Darker Grotesque";src:url(/fonts/DarkerGrotesque.woff2) format("woff2");font-weight:300 900;font-display:swap}
 :root{color-scheme:dark;--night:#0b090d;--coat:#1a151d;--line:#57485c;--text:#eadbd0;--violet:#a48bc9;--skin:#dcaf97}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100dvh;background:var(--night);color:var(--text);font:500 1.25rem/1.38 Grenze,Georgia,serif;display:grid;place-items:center;padding:1.25rem}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--night);color:var(--text);font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif;display:grid;place-items:center;padding:1.25rem}
 main{width:min(33rem,100%);background:var(--coat);border:2px solid var(--line);border-radius:5px 12px 5px 12px;padding:clamp(1.4rem,5vw,2.4rem);text-align:center}
 .mark{display:block;width:3.4rem;margin:0 auto 1.1rem}
 h1{font-size:clamp(1.8rem,1.5rem + 1.6vw,2.3rem);line-height:1.08;font-weight:900;margin:0 0 .8rem;text-wrap:balance;overflow-wrap:anywhere}
@@ -16,12 +16,12 @@ p{margin:0 0 1rem;text-wrap:pretty}
 code,pre{font:500 .92rem/1.5 ui-monospace,Consolas,monospace}
 pre,.box{background:var(--night);border-radius:3px 8px 3px 8px;padding:.8rem 1rem;margin:0 0 1rem;white-space:pre-wrap;overflow-wrap:anywhere}
 pre{user-select:all;text-align:left}
-button{min-height:50px;font:800 1.25rem/1.1 Grenze,Georgia,serif;padding:.3rem 1.4rem .45rem;border-radius:3px 8px 3px 8px;border:2px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+button{min-height:50px;font:800 1.25rem/1.1 "Darker Grotesque",system-ui,sans-serif;padding:.3rem 1.4rem .45rem;border-radius:3px 8px 3px 8px;border:2px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
 button:hover{border-color:var(--violet)}button.main{background:var(--skin);border-color:var(--skin);color:var(--night)}button.main:hover{background:var(--text);border-color:var(--text)}
 :focus-visible{outline:3px solid var(--violet);outline-offset:3px}
 .row{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}a{color:inherit;font-weight:700}
 label{display:block;font-weight:700;margin:0 0 1rem;text-align:left}label small{font-size:1.1rem;font-weight:500}
-input,select,textarea{display:block;width:100%;margin-top:.25rem;min-height:48px;padding:.4rem .8rem .5rem;font:500 1.2rem/1.35 Grenze,Georgia,serif;color:var(--text);background:var(--night);border:2px solid var(--line);border-radius:3px 8px 3px 8px}
+input,select,textarea{display:block;width:100%;margin-top:.25rem;min-height:48px;padding:.4rem .8rem .5rem;font:600 1.3rem/1.3 "Darker Grotesque",system-ui,sans-serif;color:var(--text);background:var(--night);border:2px solid var(--line);border-radius:3px 8px 3px 8px}
 textarea{min-height:9rem;resize:vertical}.trap{position:absolute;left:-99rem}`;
 
 export function page(title: string, body: string, options: { status?: number; headers?: Headers } = {}) {

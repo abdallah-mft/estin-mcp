@@ -207,7 +207,7 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
 def head(title: str, description: str) -> str:
     return (f'<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
             f'<meta name="description" content="{description}"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">'
-            '<meta name="theme-color" content="#0B090D"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/Grenze.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>\n')
+            '<meta name="theme-color" content="#0B090D"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>\n')
 
 
 def main():
