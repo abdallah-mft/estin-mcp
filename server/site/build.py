@@ -42,23 +42,86 @@ def letters(text: str) -> tuple[str, int]:
     return "".join(paths), x - 11
 
 
-def diamond(x: float, y: float, r: float, squash: float = 1) -> str:
-    return f"M{x:g} {y - r * squash:g} {x + r:g} {y:g} {x:g} {y + r * squash:g} {x - r:g} {y:g}Z"
+# ---- ornaments: thin line motifs, drawn around a center point ----
+def line(*points) -> str:
+    return "M" + "L".join(f"{x:g} {y:g}" for x, y in points)
 
 
-def medallion() -> str:
-    """The ornament beside the headline: nested diamonds."""
-    beads, side = [], 7
-    corners = [(100, 8), (192, 100), (100, 192), (8, 100)]
-    for k, (x, y) in enumerate(corners):
-        to_x, to_y = corners[(k + 1) % 4]
-        beads += [(x + (to_x - x) * n / side, y + (to_y - y) * n / side) for n in range(side)]
-    ring = "".join(f'<path style="--i:{i}" d="{diamond(x, y, 6.5)}"/>' for i, (x, y) in enumerate(beads))
-    teeth = "".join(f'<path d="M{100 + a:g} {100 + b:g} {100 + c:g} {100 + d:g} {100 + e:g} {100 + f:g}Z"/>'
-                    for a, b, c, d, e, f in ((0, -47, 9, -32, -9, -32), (47, 0, 32, 9, 32, -9), (0, 47, -9, 32, 9, 32), (-47, 0, -32, -9, -32, 9)))
-    return (f'<svg class="medallion" viewBox="0 0 200 200" fill-rule="evenodd" aria-hidden="true"><g class="ring">{ring}</g>'
-            f'<path class="m1" d="{diamond(100, 100, 74)}{diamond(100, 100, 62)}"/><g class="m2">{teeth}</g>'
-            f'<path class="m3" d="{diamond(100, 100, 28)}{diamond(100, 100, 17)}"/><path class="m2" d="{diamond(100, 100, 9)}"/></svg>')
+def lozenge(x, y, r) -> str:
+    return line((x, y - r), (x + r, y), (x, y + r), (x - r, y)) + "Z"
+
+
+def dots(*centers, r=2.6) -> str:
+    return "".join(lozenge(x, y, r) for x, y in centers)
+
+
+def fringed(x, y, r, tick=5) -> str:
+    """A lozenge with three short strokes standing on each side."""
+    out = lozenge(x, y, r)
+    for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1)):
+        for t in (.25, .5, .75):
+            px, py = x + sx * r * t, y + sy * r * (1 - t)
+            out += line((px, py), (px + sx * tick * .707, py + sy * tick * .707))
+    return out
+
+
+def chevrons(x, y, count, half, gap, dx, dy) -> str:
+    """Nested V shapes that point along (dx, dy)."""
+    out = ""
+    for k in range(count):
+        cx, cy = x + dx * gap * k, y + dy * gap * k
+        out += line((cx - dx * half - dy * half, cy - dy * half - dx * half), (cx, cy), (cx - dx * half + dy * half, cy - dy * half + dx * half))
+    return out
+
+
+def branch(x, y, length, barbs, size, dx, dy) -> str:
+    """A stem with paired barbs, like an ear of wheat, growing along (dx, dy)."""
+    out = line((x, y), (x + dx * length, y + dy * length))
+    step = length / (barbs + .5)
+    for k in range(1, barbs + 1):
+        cx, cy = x + dx * step * k, y + dy * step * k
+        for side in (1, -1):
+            out += line((cx, cy), (cx - dy * side * size + dx * size, cy + dx * side * size + dy * size))
+    return out
+
+
+def hourglass(x, y, w, h) -> str:
+    return line((x - w, y - h), (x + w, y - h), (x - w, y + h), (x + w, y + h)) + "Z"
+
+
+def frieze() -> str:
+    """A row of motifs, the same on both sides of its center. style.css shows less of it on small screens, cut at the gaps."""
+    y, lines, marks = 24, fringed(520, 24, 16) + lozenge(520, 24, 8), dots((520, 24))
+    for s in (1, -1):
+        at = lambda d: 520 + s * d
+        marks += dots((at(36), y - 9), (at(36), y), (at(36), y + 9))
+        lines += branch(at(50), y, 58, 5, 7, s, 0)
+        marks += dots((at(120), y))
+        lines += line((at(136), y - 9), (at(154), y + 9)) + line((at(136), y + 9), (at(154), y - 9))
+        marks += dots((at(145), y - 11), (at(145), y + 11), (at(134), y), (at(156), y), r=2.2)
+        lines += chevrons(at(184), y, 4, 9, 8, s, 0)
+        lines += lozenge(at(240), y, 13)
+        marks += dots((at(240), y), r=4)
+        lines += hourglass(at(276), y, 9, 11)
+        marks += dots((at(276), y - 18), (at(276), y + 18), r=2.2)
+        lines += branch(at(360), y, 58, 5, 7, -s, 0)
+        marks += dots((at(372), y))
+        lines += fringed(at(400), y, 13, 4.5)
+        marks += dots((at(400), y))
+        marks += dots((at(430), y - 9), (at(430), y), (at(430), y + 9))
+        lines += chevrons(at(456), y, 4, 9, 8, s, 0)
+        marks += dots((at(496), y))
+    return f'<svg class="frieze" viewBox="0 0 1040 48" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="ln" d="{lines}"/><path class="mk" d="{marks}"/></svg>'
+
+
+def column() -> str:
+    """The tall motif on each side of the hero."""
+    x = 50
+    parts = [chevrons(x, 34, 3, 11, 8, 0, -1), line((x, 40), (x, 58)), fringed(x, 84, 26, 7) + lozenge(x, 84, 15),
+             line((x, 110), (x, 122)), branch(x, 122, 58, 5, 9, 0, 1)]
+    marks = dots((x, 8), (x, 84), (x - 38, 84), (x + 38, 84), (x - 26, 58), (x + 26, 58), (x - 26, 110), (x + 26, 110), (x, 190), r=3.2)
+    drawn = "".join(f'<path class="ln" style="--i:{i}" pathLength="1" d="{d}"/>' for i, d in enumerate(parts))
+    return f'<svg class="column" viewBox="0 0 100 200" aria-hidden="true">{drawn}<path class="mk" d="{marks}"/></svg>'
 
 
 def word(text: str) -> str:
@@ -236,20 +299,15 @@ def main():
     mark, _ = letters("E")
     (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#A48BC9" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
                                   f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
-    # The woven band: two layers, so the page can color each one.
-    half = lambda x, r: "".join(diamond(c, 16, r, .55) for c in (x, x + 80))
-    for name, shapes in (("band-1", diamond(40, 16, 26, .55) + diamond(40, 16, 15, .55) + "M0 1H13L0 8ZM80 1H67L80 8ZM0 31H13L0 24ZM80 31H67L80 24Z"),
-                         ("band-2", diamond(40, 16, 7.5, .55) + half(0, 7.5))):
-        (OUT / f"{name}.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 32" width="80" height="32"><path fill-rule="evenodd" d="{shapes}"/></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
-<div class="band" aria-hidden="true"></div>
 <header class="hero wrap">
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
   <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
-  {medallion()}{medallion()}
+  {column()}{column()}
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>
+  {frieze()}
 </header>
 <main>
 <section class="connect wrap" id="connect"><h2>Plugs into your AI</h2>
@@ -262,12 +320,12 @@ def main():
 <section class="courses wrap"><details><summary><span>See the modules</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6 12 17 22 6"/></svg></summary>
 {modules(documents)}
 <p>The other years and the specialities are not covered yet. <a href="#feedback">Have files to share?</a></p></details></section>
-<section class="security" id="security"><div class="band" aria-hidden="true"></div><div class="wrap"><h2>Security</h2><dl>
+<section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
   <div>{icon("student")}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
   <div>{icon("eye")}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
   <div>{icon("quiet")}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{icon("leave")}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
-</dl></div><div class="band" aria-hidden="true"></div></section>
+</dl></div></section>
 <section class="tell wrap" id="feedback"><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
 <details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
 <form action="/feedback" method="post">
@@ -280,6 +338,7 @@ def main():
   <p class="sent wide" role="status"></p>
 </form></details></section>
 </main>
+<div class="wrap">{frieze()}</div>
 <footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
 <script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script>
 </body></html>
