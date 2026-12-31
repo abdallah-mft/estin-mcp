@@ -6,8 +6,8 @@ export const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#
 // The pages of the sign-in. The website itself is in public/, and shares these colors.
 const STYLE = `
 @font-face{font-family:"Darker Grotesque";src:url(/fonts/DarkerGrotesque.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:light;--night:#fff;--coat:#f4f1f6;--line:#bfb2c7;--text:#1a151d;--violet:#6b4e96;--skin:#dcaf97;--skin-hover:#cc987c;--ink:#0b090d}
-:root[data-theme=black]{color-scheme:dark;--night:#0b090d;--coat:#1a151d;--line:#57485c;--text:#eadbd0;--violet:#a48bc9;--skin-hover:#eadbd0}
+:root{color-scheme:light;--night:#ffffff;--coat:#f6f2eb;--line:#aeb8bf;--text:#0f1b31;--blue:#1c4a9e;--brick:#e6866f;--brick-hover:#d66f57;--ink:#0b1424}
+:root[data-theme=black]{color-scheme:dark;--night:#080d17;--coat:#121b2c;--line:#48597a;--text:#f3ece2;--blue:#82a8ea;--brick-hover:#f3ece2}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--night);color:var(--text);font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif;display:grid;place-items:center;padding:1.25rem}
 main{width:min(33rem,100%);background:var(--coat);border:2px solid var(--line);border-radius:5px 12px 5px 12px;padding:clamp(1.4rem,5vw,2.4rem);text-align:center}
@@ -18,8 +18,8 @@ code,pre{font:500 .92rem/1.5 ui-monospace,Consolas,monospace}
 pre,.box{background:var(--night);border-radius:3px 8px 3px 8px;padding:.8rem 1rem;margin:0 0 1rem;white-space:pre-wrap;overflow-wrap:anywhere}
 pre{user-select:all;text-align:left}
 button{min-height:50px;font:800 1.25rem/1.1 "Darker Grotesque",system-ui,sans-serif;padding:.3rem 1.4rem .45rem;border-radius:3px 8px 3px 8px;border:2px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
-button:hover{border-color:var(--violet)}button.main{background:var(--skin);border-color:var(--skin);color:var(--ink)}button.main:hover{background:var(--skin-hover);border-color:var(--skin-hover)}
-:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+button:hover{border-color:var(--blue)}button.main{background:var(--brick);border-color:var(--brick);color:var(--ink)}button.main:hover{background:var(--brick-hover);border-color:var(--brick-hover)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .row{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}a{color:inherit;font-weight:700}`;
 
 export function page(title: string, body: string, options: { status?: number; headers?: Headers } = {}) {
