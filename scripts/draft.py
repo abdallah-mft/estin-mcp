@@ -47,7 +47,7 @@ def one(row: dict) -> dict:
         shutil.copy2(path, target)
         return job | {"images": target.relative_to(ROOT).as_posix()}
     else:
-        return job | {"skip": "audio or video"}
+        return job | {"owner": "gemini", "media": path.relative_to(ROOT).as_posix()}
     draft.write_text(text, encoding="utf-8")
     return job | {"draft": draft.relative_to(ROOT).as_posix()}
 

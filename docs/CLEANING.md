@@ -32,6 +32,9 @@ source:
 
 Subjects: `cloud-computing`, `data-analysis`, `data-science`, `problem-complexity`, `project-management`, `software-engineering`, `technical-english`, `advanced-databases`.
 
+## Audio and video
+Write the full transcript word for word, plus any text shown on screen, as one `lecture` file with `<!-- p. 1 -->` at the top. Never invent what you cannot hear.
+
 ## Rules
 1. **Never summarise, shorten, translate, correct or add.** Keep the original language and wording, including the professor's mistakes.
 2. Put `<!-- p. N -->` before the content of every source page, also for near-empty pages. For several images, number them in order.
