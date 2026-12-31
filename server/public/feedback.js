@@ -16,3 +16,11 @@ form.addEventListener("submit", async (event) => {
   }
   send.disabled = false;
 });
+
+// Every feedback link opens the form.
+const box = form.closest("details");
+box.addEventListener("toggle", () => { if (box.open) form.elements.kind.focus({ preventScroll: true }); });
+const openForm = () => { if (location.hash === "#feedback") box.open = true; };
+addEventListener("hashchange", openForm);
+document.querySelectorAll('a[href="#feedback"]').forEach((link) => link.addEventListener("click", () => { box.open = true; }));
+openForm();

@@ -6,8 +6,8 @@ export const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#
 // The pages of the sign-in. The website itself is in public/, and shares these colors.
 const STYLE = `
 @font-face{font-family:"Darker Grotesque";src:url(/fonts/DarkerGrotesque.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:dark;--night:#0b090d;--coat:#1a151d;--line:#57485c;--text:#eadbd0;--violet:#a48bc9;--skin:#dcaf97;--skin-hover:#eadbd0;--ink:#0b090d}
-:root[data-theme=white]{color-scheme:light;--night:#fff;--coat:#f4f1f6;--line:#bfb2c7;--text:#1a151d;--violet:#6b4e96;--skin-hover:#cc987c}
+:root{color-scheme:light;--night:#fff;--coat:#f4f1f6;--line:#bfb2c7;--text:#1a151d;--violet:#6b4e96;--skin:#dcaf97;--skin-hover:#cc987c;--ink:#0b090d}
+:root[data-theme=black]{color-scheme:dark;--night:#0b090d;--coat:#1a151d;--line:#57485c;--text:#eadbd0;--violet:#a48bc9;--skin-hover:#eadbd0}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--night);color:var(--text);font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif;display:grid;place-items:center;padding:1.25rem}
 main{width:min(33rem,100%);background:var(--coat);border:2px solid var(--line);border-radius:5px 12px 5px 12px;padding:clamp(1.4rem,5vw,2.4rem);text-align:center}

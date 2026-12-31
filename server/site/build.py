@@ -16,6 +16,7 @@ ELEARN = "https://estin-elearn.w-meftah.workers.dev"
 # Block letters on a 120 px tall grid: (width, outline points, hole).
 LETTERS = {
     "A": (104, "30,3 73,0 104,117 66,120 61,99 42,98 38,117 0,120", "M52 36 62 73 43 75Z"),
+    "C": (95, "13,0 91,3 95,42 61,41 59,33 39,36 41,85 60,86 62,77 94,75 92,120 14,117 0,104 2,14", ""),
     "D": (97, "0,0 70,3 95,24 92,98 72,118 2,120", "M37 34 55 37 58 83 39 87Z"),
     "E": (92, "0,0 90,3 88,35 43,38 44,47 78,46 77,73 44,75 43,84 92,81 90,120 2,117", ""),
     "I": (43, "0,3 40,0 43,117 2,120", ""),
@@ -23,6 +24,7 @@ LETTERS = {
     "O": (96, "15,0 80,3 96,17 94,104 80,120 14,117 0,102 2,15", "M39 37 58 31 60 83 36 89Z"),
     "R": (98, "2,0 78,3 94,18 92,58 77,71 98,118 58,120 42,85 41,120 0,117", "M37 31 63 35 57 51 38 48Z"),
     "S": (92, "14,0 88,3 90,38 40,35 40,46 78,47 92,60 90,106 76,120 2,117 0,82 52,85 52,74 14,73 0,60 2,13", ""),
+    "T": (92, "0,0 91,3 90,39 64,36 67,120 27,117 30,36 2,41", ""),
     "U": (96, "0,0 39,3 36,70 48,85 59,70 57,3 96,0 93,104 80,120 14,117 0,102", ""),
     "Y": (102, "0,3 40,0 51,36 63,2 102,0 72,70 71,120 32,117 33,72", ""),
 }
@@ -35,9 +37,28 @@ def letters(text: str) -> tuple[str, int]:
             x += 36
             continue
         width, points, hole = LETTERS[letter]
-        paths.append(f'<path transform="translate({x})" d="M{points.replace(" ", "L")}Z{hole}"/>')
+        paths.append(f'<path transform="translate({x})" style="--i:{len(paths)}" d="M{points.replace(" ", "L")}Z{hole}"/>')
         x += width + 11
     return "".join(paths), x - 11
+
+
+def diamond(x: float, y: float, r: float, squash: float = 1) -> str:
+    return f"M{x:g} {y - r * squash:g} {x + r:g} {y:g} {x:g} {y + r * squash:g} {x - r:g} {y:g}Z"
+
+
+def medallion() -> str:
+    """The ornament beside the headline: nested diamonds."""
+    beads, side = [], 7
+    corners = [(100, 8), (192, 100), (100, 192), (8, 100)]
+    for k, (x, y) in enumerate(corners):
+        to_x, to_y = corners[(k + 1) % 4]
+        beads += [(x + (to_x - x) * n / side, y + (to_y - y) * n / side) for n in range(side)]
+    ring = "".join(f'<path style="--i:{i}" d="{diamond(x, y, 6.5)}"/>' for i, (x, y) in enumerate(beads))
+    teeth = "".join(f'<path d="M{100 + a:g} {100 + b:g} {100 + c:g} {100 + d:g} {100 + e:g} {100 + f:g}Z"/>'
+                    for a, b, c, d, e, f in ((0, -47, 9, -32, -9, -32), (47, 0, 32, 9, 32, -9), (0, 47, -9, 32, 9, 32), (-47, 0, -32, -9, -32, 9)))
+    return (f'<svg class="medallion" viewBox="0 0 200 200" fill-rule="evenodd" aria-hidden="true"><g class="ring">{ring}</g>'
+            f'<path class="m1" d="{diamond(100, 100, 74)}{diamond(100, 100, 62)}"/><g class="m2">{teeth}</g>'
+            f'<path class="m3" d="{diamond(100, 100, 28)}{diamond(100, 100, 17)}"/><path class="m2" d="{diamond(100, 100, 9)}"/></svg>')
 
 
 def word(text: str) -> str:
@@ -207,7 +228,7 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
 def head(title: str, description: str) -> str:
     return (f'<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
             f'<meta name="description" content="{description}"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">'
-            '<meta name="theme-color" content="#0B090D"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head>\n')
+            '<meta name="theme-color" content="#FFFFFF"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head>\n')
 
 
 def main():
@@ -215,10 +236,17 @@ def main():
     mark, _ = letters("E")
     (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#A48BC9" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
                                   f'<g fill="#0B090D" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
+    # The woven band: two layers, so the page can color each one.
+    half = lambda x, r: "".join(diamond(c, 16, r, .55) for c in (x, x + 80))
+    for name, shapes in (("band-1", diamond(40, 16, 26, .55) + diamond(40, 16, 15, .55) + "M0 1H13L0 8ZM80 1H67L80 8ZM0 31H13L0 24ZM80 31H67L80 24Z"),
+                         ("band-2", diamond(40, 16, 7.5, .55) + half(0, 7.5))):
+        (OUT / f"{name}.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 32" width="80" height="32"><path fill-rule="evenodd" d="{shapes}"/></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
+<div class="band" aria-hidden="true"></div>
 <header class="hero wrap">
-  <button class="theme" type="button" data-usual="Black" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>White</span></button>
-  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="kicker" aria-hidden="true">ESTIN courses,</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
+  <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
+  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
+  {medallion()}{medallion()}
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>
@@ -234,13 +262,14 @@ def main():
 <section class="courses wrap"><details><summary><span>See the modules</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6 12 17 22 6"/></svg></summary>
 {modules(documents)}
 <p>The other years and the specialities are not covered yet. <a href="#feedback">Have files to share?</a></p></details></section>
-<section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
+<section class="security" id="security"><div class="band" aria-hidden="true"></div><div class="wrap"><h2>Security</h2><dl>
   <div>{icon("student")}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
   <div>{icon("eye")}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
   <div>{icon("quiet")}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{icon("leave")}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
-</dl></div></section>
+</dl></div><div class="band" aria-hidden="true"></div></section>
 <section class="tell wrap" id="feedback"><h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
+<details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
 <form action="/feedback" method="post">
   <label>What is it about?<select name="kind" required><option value="mistake">A mistake in a course or exam</option><option value="missing">A missing document</option><option value="files">I have files to share</option><option value="problem">Something does not work</option><option value="idea">An idea</option></select></label>
   <label>Course or document <small>(optional)</small><input name="about" maxlength="200"></label>
@@ -249,7 +278,7 @@ def main():
   <div class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
   <button class="btn wide">{icon("tell")}<span>Send</span></button>
   <p class="sent wide" role="status"></p>
-</form></section>
+</form></details></section>
 </main>
 <footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
 <script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script>
