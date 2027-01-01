@@ -112,8 +112,10 @@ function touchRoof(x, y) {
 }
 
 if (!calm) {
+  let lifted; // a tap is shorter than the effect, so the effect stays a moment after the finger leaves
   for (const type of ["pointermove", "pointerdown"]) {
     addEventListener(type, ({ clientX: x, clientY: y }) => {
+      clearTimeout(lifted);
       const box = wall.getBoundingClientRect();
       const near = y > box.top - REACH && y < box.bottom + REACH;
       if (near || lamp) {
@@ -130,6 +132,10 @@ if (!calm) {
     shine();
     swing();
   };
-  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => { if (event.pointerType === "touch") leave(); });
-  document.documentElement.addEventListener("pointerleave", leave);
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => {
+    if (event.pointerType !== "touch") return;
+    clearTimeout(lifted);
+    lifted = setTimeout(leave, 250);
+  });
+  document.documentElement.addEventListener("pointerleave", (event) => { if (event.pointerType !== "touch") leave(); });
 }
