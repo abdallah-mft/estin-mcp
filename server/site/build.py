@@ -14,6 +14,7 @@ ROOT = HERE.parents[1]
 OUT = ROOT / "server" / "public"
 URL = "https://estin-mcp.pages.dev/mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
+REPO = "https://github.com/abdallah-mft/estin-mcp"
 ELEARN = "https://estin-elearn.w-meftah.workers.dev"
 
 # Block letters on a 120 px tall grid: (width, outline points, hole).
@@ -336,6 +337,7 @@ ICONS = {
     "leave": "M3 2 14 1.500 14 7 11 7 11 5 6 5 6 19 11 19 11 17 14 17 14 22.500 3 22ZM9 10.300 16 10.300 16 6.500 23 12 16 17.500 16 13.700 9 13.700Z",
     "tell": "M2 3 22 2 21 17 12 17 6 22 7 17 2 17ZM10.300 4.500 13.700 4.500 13 11 11 11ZM11 12.500h2.200v2.300H11Z",
     "portfolio": "M7 6V2.500h10V6h5l-1 6.500H3L2 6ZM10 5v1h4V5ZM3 14.500h7v2h4v-2h7L20 22H4Z",
+    "github": "M3.500 1.500h6v6H8v9h1.500v6h-6v-6H5v-9H3.500ZM15 3.500h6v6h-1.500v4L8 17.500v-3.300l8.500-2.900V9.500H15Z",
     "site": "M2 3 22 2.500 21.500 21 2.500 21.500ZM5 9.500v8.500l13.500-.3V9.300Z",
     "server": "M2 3 22 2 21.500 10.500 2.500 11ZM5 5.500v2.500h3.500V5.500ZM2.500 13 21.500 13.500 22 22 2 21ZM5 15.700v2.500h3.500v-2.500Z",
     "computer": "M4 3 20 2.500 20.500 15 3.500 15ZM6.500 5.500v7h11v-7ZM1.500 17 22.500 17 21 21.500 3 21.500Z",
@@ -590,7 +592,7 @@ def main():
 </dl></div></section>
 <section class="inside wrap" id="inside"><h2>How it works inside</h2>
   {service_map(len(documents), pages)}
-  <p class="fine">The online part runs on Cloudflare's free plan.</p>
+  <p class="fine">The online part runs on Cloudflare's free plan. <a href="{REPO}">Read the code on GitHub</a>.</p>
 </section>
 <section class="tell wrap" id="feedback"><details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
 <h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
@@ -604,7 +606,7 @@ def main():
   <p class="sent wide" role="status"></p>
 </form></details></section>
 </main>
-<footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
+<footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{REPO}">{icon("github")}GitHub</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
 <template id="weave"><svg class="defs" aria-hidden="true">{cuts()}</svg>{"".join(PATTERNS)}</template>
 </body></html>
 """
