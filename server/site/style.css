@@ -7,7 +7,7 @@
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--night); color:var(--text); font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif; text-align:center; }
 /* Small signs behind the page. They fade behind the column of text, so it stays easy to read. */
-body { position:relative; } body::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:var(--blue); opacity:.35; --fade:linear-gradient(90deg,#000 calc(50% - 620px),rgb(0 0 0/.3) calc(50% - 500px) calc(50% + 500px),#000 calc(50% + 620px)); -webkit-mask:var(--fade),url(signs.svg) center top; -webkit-mask-composite:source-in; mask:var(--fade),url(signs.svg) center top; mask-composite:intersect; }
+body { position:relative; } body::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:var(--blue); opacity:.27; --fade:linear-gradient(90deg,#000 calc(50% - 620px),rgb(0 0 0/.3) calc(50% - 500px) calc(50% + 500px),#000 calc(50% + 620px)); -webkit-mask:var(--fade),url(signs.svg) center top; -webkit-mask-composite:source-in; mask:var(--fade),url(signs.svg) center top; mask-composite:intersect; }
 h1,h2,h3,p,ol,ul,dl,dd,pre { margin:0; padding:0; }
 ul { list-style:none; } p { text-wrap:pretty; }
 h2 { font-size:clamp(2rem,1.7rem + 1vw,2.4rem); line-height:1.05; font-weight:900; text-wrap:balance; }

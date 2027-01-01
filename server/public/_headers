@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-lXj0Nox/UoD9YHTK8+tCZzrPMFng3U1qvPpc6//tK+4='; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'sha256-7HQfN92wjZdTRsr9CA2ewO2ZYKSv9xAHNQpKz5snGH4='; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-lXj0Nox/UoD9YHTK8+tCZzrPMFng3U1qvPpc6//tK+4='; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'sha256-zlbJgrLB6VrK6RZck6xkkmmmo9LshV6V4qJrqtC+Xjw='; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Referrer-Policy: same-origin
