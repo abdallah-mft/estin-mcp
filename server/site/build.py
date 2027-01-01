@@ -16,10 +16,11 @@ ELEARN = "https://estin-elearn.w-meftah.workers.dev"
 # Block letters on a 120 px tall grid: (width, outline points, hole).
 LETTERS = {
     "A": (104, "30,3 73,0 104,117 66,120 61,99 42,98 38,117 0,120", "M52 36 62 73 43 75Z"),
-    "C": (95, "13,0 91,3 95,42 61,41 59,33 39,36 41,85 60,86 62,77 94,75 92,120 14,117 0,104 2,14", ""),
     "D": (97, "0,0 70,3 95,24 92,98 72,118 2,120", "M37 34 55 37 58 83 39 87Z"),
     "E": (92, "0,0 90,3 88,35 43,38 44,47 78,46 77,73 44,75 43,84 92,81 90,120 2,117", ""),
     "I": (43, "0,3 40,0 43,117 2,120", ""),
+    "L": (89, "0,0 39,3 41,83 87,77 89,120 2,117", ""),
+    "M": (124, "0,3 38,0 62,50 86,3 124,0 121,120 86,117 88,66 63,104 37,64 39,117 2,120", ""),
     "N": (96, "0,3 37,0 60,54 57,3 96,0 93,117 62,120 36,64 39,117 2,120", ""),
     "O": (96, "15,0 80,3 96,17 94,104 80,120 14,117 0,102 2,15", "M39 37 58 31 60 83 36 89Z"),
     "R": (98, "2,0 78,3 94,18 92,58 77,71 98,118 58,120 42,85 41,120 0,117", "M37 31 63 35 57 51 38 48Z"),
@@ -203,6 +204,19 @@ def spears(w, c):
     return {"p1": triangle(c, 27, 17, 15) + triangle(c, 63, 17, 15), "p3": triangle(c, 45, 17, 15) + triangle(c, 81, 17, 15), "p2": "".join(lozenge(c + s * 17, y, 5) for s in (1, -1) for y in (42, 60, 78))}
 
 
+def bows(w, c):
+    bow = lambda x, y, r: poly((x - r, y - r * .6), (x, y), (x - r, y + r * .6)) + poly((x + r, y - r * .6), (x, y), (x + r, y + r * .6))
+    column = lambda x, ys: "".join(bow(x, y, 17) for y in ys)
+    return {"p1": column(20, (37, 83)) + column(w - 20, (37, 83)) + column(c, (60,)), "p3": column(20, (60,)) + column(w - 20, (60,)) + column(c, (37, 83)),
+            "p2": "".join(lozenge(x, y, 5) for x in (20, c, w - 20) for y in (48.5, 71.5))}
+
+
+def stripes(w, c):
+    line = lambda x: f"M{x} 104l90 -90"
+    return {"s1": (line(-74) + line(-26) + line(22) + line(70), 9), "s3": (line(-50) + line(-2) + line(46), 3.5),
+            "p2": "".join(lozenge(x + t, 104 - t, 6) for x in (-50, -2, 46) for t in (8, 26, 44, 62, 80))}
+
+
 def border(kind: str, width: int, x: int):
     """The band at the top of a letter, mirrored at the bottom. It runs on from one letter to the next."""
     both = lambda draw: draw(lambda y: y) + draw(lambda y: 120 - y)
@@ -221,7 +235,7 @@ def border(kind: str, width: int, x: int):
 
 BELTS = {
     "ESTIN": [("teeth", fringed), ("teeth", waves), ("teeth", hourglass), ("teeth", branch), ("teeth", checks)],
-    "COURSES": [("zigzag", nested), ("zigzag", stairs), ("zigzag", ladders), ("zigzag", field), ("zigzag", star), ("zigzag", combs), ("zigzag", net)],
+    "MATERIALS": [("zigzag", bows), ("zigzag", nested), ("zigzag", ladders), ("zigzag", combs), ("zigzag", star), ("zigzag", field), ("zigzag", net), ("zigzag", stripes), ("zigzag", stairs)],
     "INSIDE": [("checks", chain), ("checks", crossed), ("checks", twins), ("checks", snake), ("checks", halves), ("checks", pyramids)],
     "YOUR AI": [("slashes", beads), ("slashes", four), ("slashes", columns), ("slashes", tiles), ("beads", tent), ("beads", spears)],
 }
@@ -400,11 +414,11 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
           <div class="pane p-copy"><p class="big-address">{URL.removeprefix("https://").replace("w-meftah", "<wbr>w-meftah").replace("/mcp", "<wbr>/mcp")}</p><span class="btn do-copy">{icon("copy")}<span>Copy the address</span></span></div>
           <div class="pane p-app win">{BAR.format("Your AI app")}<div class="in">
             <div class="marks">{"".join(map(logo, ("claude", "openai", "grok", "mistral", "cursor", "vscode")))}</div><h3>Add a connector</h3>
-            <div class="field"><span>Name</span><p class="f-name"><code>ESTIN courses</code></p></div>
+            <div class="field"><span>Name</span><p class="f-name"><code>ESTIN materials</code></p></div>
             <div class="field"><span>Server address</span><p class="f-url"><code>{URL.replace("workers.dev", "<wbr>workers.dev")}</code></p></div>
             <span class="btn do-add">Add</span></div></div>
           <div class="pane p-web win">{BAR.format("Your browser")}<div class="in">
-            <div class="view v-consent"><h3>Connect to ESTIN courses?</h3><p>It can read the course material.<br>It cannot change anything.</p><span class="btn do-continue">{logo("google")}Continue with Google</span></div>
+            <div class="view v-consent"><h3>Connect to ESTIN materials?</h3><p>It can read the course material.<br>It cannot change anything.</p><span class="btn do-continue">{logo("google")}Continue with Google</span></div>
             <div class="view v-account"><h3>Choose an account</h3><div class="account do-account"><i>S</i><span>Your school account<em>you@estin.dz</em></span></div></div>
             <div class="view v-done">{CHECK}<h3>Connected</h3></div></div></div>
           <div class="pane p-ask">
@@ -431,11 +445,11 @@ def main():
     mark, _ = letters("E")
     (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#1C4A9E" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
                                   f'<g fill="#F6F2EB" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
-    page = head("ESTIN courses, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
+    page = head("ESTIN materials, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
   <svg class="defs" aria-hidden="true">{cuts()}<clipPath id="frame"><path d="M1 3 239 0 240 166 0 168Z"/></clipPath></svg>
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
-  <h1><span class="sr">ESTIN courses, inside your AI</span><span class="words first">{word("ESTIN")}{word("COURSES")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
+  <h1><span class="sr">ESTIN materials, inside your AI</span><span class="words first">{word("ESTIN")}{word("MATERIALS")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
   <div class="address"><p id="address">{URL}</p><button class="btn" type="button" data-copy="address">{icon("copy")}<span>Copy the address</span></button></div>
   <p class="fine">100% free, with your @estin.dz account.</p>
@@ -454,7 +468,7 @@ def main():
 <svg class="roof" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path class="wall" d="M0 11Q720 65 1440 7V80H0Z"/><path class="ledge" d="M0 4Q720 58 1440 0V14Q720 73 0 18Z"/></svg>
 <section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
   <div>{pane("student", 0)}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
-  <div>{pane("eye", 1)}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
+  <div>{pane("eye", 1)}<dt>It can only read</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
   <div>{pane("quiet", 2)}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{pane("leave", 3)}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
 </dl></div></section>

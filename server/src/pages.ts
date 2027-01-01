@@ -32,7 +32,7 @@ export function page(title: string, body: string, options: { status?: number; he
   headers.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/icon.svg"><style>${STYLE}</style><script src="/theme.js"></script><main><a href="/" aria-label="ESTIN courses"><img class="mark" src="/icon.svg" alt=""></a>${body}</main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/icon.svg"><style>${STYLE}</style><script src="/theme.js"></script><main><a href="/" aria-label="ESTIN materials"><img class="mark" src="/icon.svg" alt=""></a>${body}</main></html>`,
     { status: options.status ?? 200, headers },
   );
 }
@@ -50,7 +50,7 @@ export function consent(details: ConsentDescription, handle: string, headers: He
     : "";
   return page(
     `Connect ${details.clientName}`,
-    `<h1>Connect ${name} to ESTIN courses?</h1>
+    `<h1>Connect ${name} to ESTIN materials?</h1>
 <p>${publisher} Access goes to <strong>${escape(details.redirectHost)}</strong>.</p>${local}
 <div class="box">It will be able to read lectures, exercises and past exams. It cannot change anything, and it gets no access to your email or Google account.</div>
 <form method="post"><input type="hidden" name="handle" value="${escape(handle)}">

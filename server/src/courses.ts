@@ -136,7 +136,7 @@ export async function search(db: D1Database, query: string, filters: Filters, li
   };
   add(await run(words.join(" AND ")));
   if (hits.length < limit && words.length > 1) add(await run(words.join(" OR ")));
-  if (!hits.length) return "Nothing found. Most courses are in French: try French keywords, or fewer words.";
+  if (!hits.length) return "Nothing found. Most documents are in French: try French keywords, or fewer words.";
 
   return hits
     .map((hit) => {

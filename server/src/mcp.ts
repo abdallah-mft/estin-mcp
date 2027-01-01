@@ -13,7 +13,7 @@ import { type Filters, get, list, search } from "./courses";
 const MODERN = "2026-07-28";
 const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const META = "io.modelcontextprotocol/";
-const SERVER = { name: "estin-mcp", title: "ESTIN courses", version: "0.1.0" };
+const SERVER = { name: "estin-mcp", title: "ESTIN materials", version: "0.1.0" };
 const MAX_BODY = 64 * 1024;
 
 const FEEDBACK = `${(env as { PUBLIC_URL: string }).PUBLIC_URL}/feedback`;

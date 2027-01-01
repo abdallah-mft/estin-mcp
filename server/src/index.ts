@@ -192,7 +192,7 @@ const createProvider = (base: string) => new OAuthProvider<Env>({
   clientIdMetadataDocumentEnabled: true,
   scopesSupported: [SCOPE],
   requiredScopes: [SCOPE],
-  resourceMetadata: { resource: `${base}/mcp`, authorization_servers: [base], resource_name: "ESTIN courses" },
+  resourceMetadata: { resource: `${base}/mcp`, authorization_servers: [base], resource_name: "ESTIN materials" },
   accessTokenTTL: 8 * 3600,
   refreshTokenIdleTTL: 90 * DAY,
   resolveExternalToken: async ({ token, env }) => {
