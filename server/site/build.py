@@ -451,7 +451,7 @@ def main():
 <section class="courses wrap"><details><summary><span>See the modules</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6 12 17 22 6"/></svg></summary>
 {modules(documents)}
 <p>The other years and the specialities are not covered yet. <a href="#feedback">Have files to share?</a></p></details></section>
-<svg class="roof" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path class="wall" d="M0 14Q720 66 1440 10V80H0Z"/><path class="ledge" d="M0 4Q720 58 1440 0V21Q720 80 0 27Z"/></svg>
+<svg class="roof" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path class="wall" d="M0 11Q720 65 1440 7V80H0Z"/><path class="ledge" d="M0 4Q720 58 1440 0V14Q720 73 0 18Z"/></svg>
 <section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
   <div>{pane("student", 0)}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
   <div>{pane("eye", 1)}<dt>It can only read courses</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
@@ -471,7 +471,7 @@ def main():
 </form></details></section>
 </main>
 <footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
-<script src="/title.js" defer></script><script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script><script src="/windows.js" defer></script>
+<script src="/title.js" defer></script><script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script><script type="module" src="/building.js"></script>
 </body></html>
 """
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")

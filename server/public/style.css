@@ -58,14 +58,14 @@ table { width:min(52rem,100%); margin:1rem auto 1.4rem; border-collapse:collapse
 th,td { padding:.6rem .5rem .7rem; line-height:1.15; } thead th { font-weight:700; font-size:1.08rem; color:var(--silver); vertical-align:bottom; } tbody tr { border-top:1px solid var(--line); } td { width:13%; font-size:1.3rem; } .none { color:var(--quiet); }
 th:first-child { padding-left:0; text-align:left; } tbody th { font-weight:700; } tbody th span { display:flex; align-items:center; gap:.8rem; } tbody .icon { width:1.35rem; height:1.35rem; fill:var(--blue); }
 
-.courses { padding-bottom:clamp(1.5rem,3vw,2.5rem); } .roof { display:block; width:100%; height:clamp(2.8rem,5.5vw,5rem); margin-bottom:-1px; } .wall { fill:var(--coat); } .ledge { fill:var(--brick); }
+.courses { padding-bottom:clamp(1.5rem,3vw,2.5rem); } .roof { position:relative; display:block; overflow:visible; width:100%; height:clamp(2.8rem,5.5vw,5rem); margin-bottom:-1px; } .wall { fill:var(--coat); } .ledge { fill:var(--brick); }
 .security { background:var(--coat); padding-block:0; } .security .wrap { padding-block:clamp(.6rem,1.5vw,1.2rem) clamp(2.6rem,5vw,3.8rem); }
 dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2.2rem 1.6rem; margin:1.7rem auto 0; } dt { margin-top:.9rem; font-size:1.4rem; line-height:1.12; font-weight:800; text-wrap:balance; } dd { max-width:30ch; margin:.4rem auto 0; font-size:1.25rem; color:var(--silver); text-wrap:balance; } dd a { color:var(--text); }
 .window { display:block; width:100%; overflow:visible; } .frame { fill:#0F1B31; } .g1 { fill:#1C4A9E; } .g2 { fill:#2A5DB8; } .g3 { fill:#173F88; } .sign { fill:#F6F2EB; transform-box:fill-box; transform-origin:center; }
-.seen .window [class^=g] { animation:shine .55s calc(var(--i)*50ms) ease-out; } dl > div:hover [class^=g] { animation:shine-again .55s calc(var(--i)*50ms) ease-out; }
+.seen .window [class^=g] { animation:shine .55s calc(var(--i)*50ms) ease-out; }
 .seen .student,dl > div:hover .student { animation:lift .7s .15s ease-in-out; } .seen .eye,dl > div:hover .eye { animation:blink .5s .25s ease-in-out; } .seen .quiet,dl > div:hover .quiet { animation:vanish .9s .1s ease-in-out; } .seen .leave,dl > div:hover .leave { animation:go .7s .15s ease-in-out; }
 dl > div:hover .student { animation-name:lift-again; } dl > div:hover .eye { animation-name:blink-again; } dl > div:hover .quiet { animation-name:vanish-again; } dl > div:hover .leave { animation-name:go-again; }
-@keyframes shine { 40% { fill:#7FA6EA; } } @keyframes shine-again { 40% { fill:#7FA6EA; } }
+@keyframes shine { 40% { fill:#7FA6EA; } }
 @keyframes lift { 45% { transform:translateY(-3px) rotate(-9deg); } } @keyframes lift-again { 45% { transform:translateY(-3px) rotate(-9deg); } }
 @keyframes blink { 50% { transform:scaleY(.08); } } @keyframes blink-again { 50% { transform:scaleY(.08); } }
 @keyframes vanish { 35%,60% { opacity:0; transform:scale(.6); } } @keyframes vanish-again { 35%,60% { opacity:0; transform:scale(.6); } }
