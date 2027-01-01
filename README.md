@@ -1,12 +1,29 @@
+<p align="center"><a href="https://estin-mcp.pages.dev"><img src="docs/images/banner.png" width="720" alt="ESTIN inside your AI. No more PDF uploads."></a></p>
+
 # estin-mcp
 
-Study server for ESTIN students, made by students (not an official ESTIN service): lectures, exercises, past exams and corrections as clean Markdown, served to AI apps (Claude, ChatGPT, coding agents) over MCP. Only verified `@estin.dz` Google accounts can connect.
+ESTIN lectures, TDs, TPs, past exams and corrections, inside Claude, ChatGPT and coding agents. 100% free, for students with an `@estin.dz` account.
 
-Covered now: 2CS semester 1. Not yet: 1CP, 2CP, 1CS, and the AI, cybersecurity and IoT specialities (2CS semester 2 and 3CS).
+**[Open the website](https://estin-mcp.pages.dev)** and follow the steps for your app, or add this address as a custom connector (remote MCP server):
 
-Address: `https://estin-mcp.pages.dev/mcp`. The home page of the same address explains how to connect each app.
+```
+https://estin-mcp.pages.dev/mcp
+```
 
-It is a small relay on Cloudflare Pages (`server/relay/`) in front of the Worker, which also answers at its own address, `https://estin-mcp.w-meftah.workers.dev/mcp`. A connection made with one address works only with that address, so keep both online.
+Then ask: "Explain merge sort like in our course", "Find last year's project management exam", "Check my answer to TD 7".
+
+- **Covered now:** 2CS semester 1, up to date for 2026/2027.
+- **Not yet:** 1CP, 2CP, 1CS, and the AI, cybersecurity and IoT specialities (2CS semester 2 and 3CS).
+
+Made by students. Not an official ESTIN service.
+
+## How it works
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.png"><img src="docs/images/map-light.png" alt="Your AI sends a search to the relay on Cloudflare Pages, which passes it to the server, a Cloudflare Worker. The server checks the key and reads the D1 database. Google is used only for the sign-in. Courses are prepared on our computer."></picture>
+
+- **Sign-in:** Google confirms the `@estin.dz` account, then the app gets its own key. The server never sees a password.
+- **New documents:** they are cleaned and checked on the maintainer's machine, then only what changed is sent to the database.
+- **Two addresses:** the relay (`server/relay/`) stands in front of the Worker, which also answers at `https://estin-mcp.w-meftah.workers.dev/mcp`. A connection made with one address works only with that address, so keep both online.
 
 Course files are not in this repository. `raw/` holds the sources and `data/` the cleaned output. Both stay on the maintainer's machine: back them up.
 
@@ -77,3 +94,7 @@ To cancel only a personal token: `DELETE FROM tokens WHERE email = 'x@estin.dz'`
 ### Limits
 
 60 requests a minute per student. Per network address and minute: 300 on the sign-in pages, 20 app registrations, 5 feedback messages (300 a day in total). Queries are cut at 200 characters and 10 results. Free plan: 100,000 requests a day, 10 ms of CPU each, 500 MB of database.
+
+## License
+
+The code is under the [MIT License](LICENSE). Course documents belong to their authors and are not included. App logos belong to their owners, and the fonts have their own licenses in `server/public/fonts/`.

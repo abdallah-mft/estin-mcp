@@ -336,6 +336,9 @@ ICONS = {
     "leave": "M3 2 14 1.500 14 7 11 7 11 5 6 5 6 19 11 19 11 17 14 17 14 22.500 3 22ZM9 10.300 16 10.300 16 6.500 23 12 16 17.500 16 13.700 9 13.700Z",
     "tell": "M2 3 22 2 21 17 12 17 6 22 7 17 2 17ZM10.300 4.500 13.700 4.500 13 11 11 11ZM11 12.500h2.200v2.300H11Z",
     "portfolio": "M7 6V2.500h10V6h5l-1 6.500H3L2 6ZM10 5v1h4V5ZM3 14.500h7v2h4v-2h7L20 22H4Z",
+    "site": "M2 3 22 2.500 21.500 21 2.500 21.500ZM5 9.500v8.500l13.500-.3V9.300Z",
+    "server": "M2 3 22 2 21.500 10.500 2.500 11ZM5 5.500v2.500h3.500V5.500ZM2.500 13 21.500 13.500 22 22 2 21ZM5 15.700v2.500h3.500v-2.500Z",
+    "computer": "M4 3 20 2.500 20.500 15 3.500 15ZM6.500 5.500v7h11v-7ZM1.500 17 22.500 17 21 21.500 3 21.500Z",
     "fetch": "M9.500 1.500h5V9H19l-7 8-7-8h4.500ZM2 15h3v4h14v-4h3v7H2Z",
     "book": "M1.500 4 11 6.500 11 21.500 2 19ZM13 6.500 22.500 4 22 19 13 21.500Z",
     "advanced-databases": "M3 4 12 1.500 21 4 21 7 12 9.500 3 7ZM3 9.500 12 12 21 9.500 21 13.500 12 16 3 13.500ZM3 16 12 18.500 21 16 21 20 12 22.500 3 20Z",
@@ -456,12 +459,14 @@ STEPS = (("Copy", "Copy the server address."), ("Add", "Add it as a connector in
 NAV = "".join(f'<button type="button">{icon(mark)}<span>{i}. {name}</span></button>' for i, ((name, _), mark) in enumerate(zip(STEPS, ("copy", "plug", "key", "ask")), 1))
 PLAIN = "".join(f"<li>{text}</li>" for _, text in STEPS)
 
+PAUSE = '<button type="button" class="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars-icon" d="M5 3h5v18H5ZM14 3h5v18h-5Z"/><path class="play-icon" d="M6 2 21 12 6 22Z"/></svg><span>Pause</span></button>'
+
 DEMO = f"""<ol class="plain">{PLAIN}</ol>
     <div id="demo" class="demo" role="group" aria-label="Animated demo" hidden>
       <div class="demo-top">
         <div class="steps-nav">{NAV}</div>
         <div class="controls">
-          <button type="button" class="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars-icon" d="M5 3h5v18H5ZM14 3h5v18h-5Z"/><path class="play-icon" d="M6 2 21 12 6 22Z"/></svg><span>Pause</span></button>
+          {PAUSE}
           <button type="button" class="sound" aria-pressed="false"><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M2 8h6l7-6v20l-7-6H2Z"/><path class="waves" d="M19 8q3 4 0 8M23 4q7 8 0 16"/><path class="mute" d="M20 8l8 8M28 8l-8 8"/></svg><span>Sound off</span></button>
         </div>
       </div>
@@ -491,13 +496,47 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
       <p class="fine">Demo with sample answers.</p>
     </div>"""
 
+# ---- the map of the service (map.js plays it) ----
+WIRES = ("app door", "door server", "server database", "server google", "computer database")
+# name, icon, boxes on the way, where on the way each step happens, steps
+ROUTES = (
+    ("You ask", "ask", "app door server database server door app", "0 1 2 3",
+     ("Your AI sends its search to our address.", "The relay passes it to the server.", "The server checks its key, then runs one of three tools: search, list or read.",
+      "The database finds the best pages. Your AI gets them with the document and page number.")),
+    ("You sign in", "key", "app door server google server door app", "0 3 4 6",
+     ("Once, your AI app opens our sign-in page.", "You choose your school account at Google. Your password stays there.", "The server checks that Google confirmed an @estin.dz account.",
+      "Your app gets its own key. You can cancel it when you want.")),
+    ("We add a course", "book", "computer database", "0 0 1",
+     ("PDFs, slides, scans and recordings become clean text, page by page, with their formulas, tables and code.", "A script checks every file.",
+      "Only what is new or changed goes to the database. Your AI can find it at once.")),
+)
+
+
+def service_map(documents: int, pages: int) -> str:
+    boxes = (("app", "".join(map(logo, ("claude", "openai", "cursor"))), "Your AI", "Claude, ChatGPT or a coding agent", ""),
+             ("door", icon("site"), "Website and relay", "estin-mcp.pages.dev", "Cloudflare Pages"),
+             ("server", icon("server"), "Server", "Three tools, all read-only", "Cloudflare Worker"),
+             ("database", icon("advanced-databases"), "Database", f"{documents} documents, {pages:,} pages", "Cloudflare D1"),
+             ("google", logo("google"), "Google", "Only for the sign-in", ""),
+             ("computer", icon("computer"), "Our computer", "Where courses are prepared", ""))
+    drawn = "".join(f'<div class="box" data-box="{key}"><span class="badges" aria-hidden="true"></span><p class="signs">{mark}</p><h3>{name}</h3><p>{text}</p>{f"<small>{host}</small>" if host else ""}</div>'
+                    for key, mark, name, text, host in boxes)
+    wires = "".join(f'<path class="wire" data-ends="{ends}"/>' for ends in WIRES)
+    nav = "".join(f'<button type="button">{icon(mark)}<span>{name}</span></button>' for name, mark, *_ in ROUTES)
+    routes = "".join(f'<div class="route" data-path="{path}" data-stops="{stops}"><h3>{name}</h3><ol>{"".join(f"<li>{step}</li>" for step in steps)}</ol></div>' for name, _, path, stops, steps in ROUTES)
+    return f"""<div id="map" class="map" role="group" aria-label="Map of the service">
+    <div class="demo-top" hidden><div class="steps-nav">{nav}</div><div class="controls">{PAUSE}</div></div>
+    <div class="board"><svg class="wires" aria-hidden="true">{wires}<path class="packet" d="M-8-10H4L9-5V11H-8Z"/></svg>{drawn}<div class="routes">{routes}</div></div>
+  </div>"""
+
+
 def assets() -> tuple[str, str, str]:
     """Writes the scripts and the headers. Returns the styles and the theme script, which go inside the page, and the name of the script file."""
     read = lambda path: (HERE / path).read_text(encoding="utf-8")
     style = re.sub(r"/\*.*?\*/", "", read("style.css"), flags=re.S).strip().replace("url(signs.svg)", signs())
     theme = read("scripts/theme.js").strip()
     (OUT / "theme.js").write_text(theme + "\n", encoding="utf-8", newline="\n")  # for the sign-in pages
-    script = '"use strict";\n' + "".join(f"(() => {{\n{read(f'scripts/{name}.js')}}})();\n" for name in ("title", "copy", "demo", "feedback", "building"))
+    script = '"use strict";\n' + "".join(f"(() => {{\n{read(f'scripts/{name}.js')}}})();\n" for name in ("title", "copy", "demo", "map", "feedback", "building"))
     # The name changes with the content, so browsers can keep the file for a year.
     name = f"site.{hashlib.sha256(script.encode()).hexdigest()[:10]}.js"
     for old in (OUT / "assets").glob("site.*.js"):
@@ -518,6 +557,7 @@ def head(title: str, description: str) -> str:
 
 def main():
     documents = json.loads((ROOT / "data" / "index.json").read_text(encoding="utf-8"))
+    pages = sum(path.read_text(encoding="utf-8").count("<!-- p. ") for path in (ROOT / "data").rglob("*.md"))
     mark, _ = letters("E")
     (OUT / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><path fill="#1C4A9E" d="M12 0H172L192 24V180L176 192H0V14Z"/>'
                                   f'<g fill="#F6F2EB" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
@@ -548,6 +588,10 @@ def main():
   <div>{pane("quiet", 2)}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
   <div>{pane("leave", 3)}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
 </dl></div></section>
+<section class="inside wrap" id="inside"><h2>How it works inside</h2>
+  {service_map(len(documents), pages)}
+  <p class="fine">The online part runs on Cloudflare's free plan.</p>
+</section>
 <section class="tell wrap" id="feedback"><details><summary class="btn">{icon("tell")}<span>Send feedback</span></summary>
 <h2>Something wrong or missing?</h2><p>An AI can be wrong, and so can a course. Tell us, so we can fix it.</p>
 <form action="/feedback" method="post">
