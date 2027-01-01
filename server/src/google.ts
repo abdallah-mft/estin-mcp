@@ -12,6 +12,8 @@ const callback = (env: Env) => `${env.PUBLIC_URL}/callback`;
 
 /** A sign-in that must be refused, with a message the student can read. */
 export class Refused extends Error {}
+/** Google confirmed the account, but it is not from the school. */
+export class WrongAccount extends Refused {}
 
 export async function signInUrl(env: Env, state: string, verifier: string) {
   if (!env.GOOGLE_CLIENT_ID) throw new Refused("Sign-in is not set up yet. Come back soon.");
@@ -58,7 +60,7 @@ export async function verifiedEmail(env: Env, code: string, verifier: string) {
   }
   // "hd" is set by Google only for accounts managed by the school.
   if (claims.email_verified !== true || claims.hd !== DOMAIN || !email.endsWith(`@${DOMAIN}`)) {
-    throw new Refused(`Only @${DOMAIN} accounts can sign in. Start again and choose your school account.`);
+    throw new WrongAccount(`Only @${DOMAIN} accounts can sign in. Start again and choose your school account.`);
   }
   return email;
 }

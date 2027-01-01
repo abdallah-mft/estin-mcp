@@ -1,0 +1,16 @@
+# Every two hours: is the live server working? GitHub sends an email when it is not.
+name: watch
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: node server/scripts/smoke.mjs

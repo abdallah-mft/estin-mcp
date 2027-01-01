@@ -6,8 +6,8 @@ export const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#
 // The pages of the sign-in. The website itself is in public/, and shares these colors.
 const STYLE = `
 @font-face{font-family:"Darker Grotesque";src:url(/fonts/DarkerGrotesque-600-900.woff2) format("woff2");font-weight:600 900;font-display:swap}
-:root{color-scheme:light;--night:#ffffff;--coat:#f6f2eb;--line:#aeb8bf;--text:#0f1b31;--blue:#1c4a9e;--brick:#e6866f;--brick-hover:#d66f57;--ink:#0b1424}
-:root[data-theme=black]{color-scheme:dark;--night:#080d17;--coat:#121b2c;--line:#48597a;--text:#f3ece2;--blue:#82a8ea;--brick-hover:#f3ece2}
+:root{color-scheme:light;--night:#ffffff;--coat:#f6f2eb;--line:#aeb8bf;--text:#0f1b31;--blue:#1c4a9e;--brick:#e6866f;--brick-hover:#d66f57;--ink:#0b1424;--silver:#4c596b;--warm:#c2523b}
+:root[data-theme=black]{color-scheme:dark;--night:#080d17;--coat:#121b2c;--line:#48597a;--text:#f3ece2;--blue:#82a8ea;--brick-hover:#f3ece2;--silver:#b4bdcb;--warm:#e6866f}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--night);color:var(--text);font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif;display:grid;place-items:center;padding:1.25rem}
 main{width:min(33rem,100%);background:var(--coat);border:2px solid var(--line);border-radius:5px 12px 5px 12px;padding:clamp(1.4rem,5vw,2.4rem);text-align:center}
@@ -22,7 +22,7 @@ button:hover{border-color:var(--blue)}button.main{background:var(--brick);border
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .row{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}a{color:inherit;font-weight:700}`;
 
-export function page(title: string, body: string, options: { status?: number; headers?: Headers } = {}) {
+export function page(title: string, body: string, options: { status?: number; headers?: Headers; style?: string; head?: string } = {}) {
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   // Not "no-referrer": browsers would then send "Origin: null" with our own forms, which are refused.
@@ -36,7 +36,7 @@ export function page(title: string, body: string, options: { status?: number; he
   headers.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/icon.svg"><style>${STYLE}</style><script src="/theme.js"></script><main><a href="/" aria-label="ESTIN materials"><img class="mark" src="/icon.svg" alt=""></a>${body}</main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><link rel="icon" href="/icon.svg">${options.head ?? ""}<style>${STYLE}${options.style ?? ""}</style><script src="/theme.js"></script><main><a href="/" aria-label="ESTIN materials"><img class="mark" src="/icon.svg" alt=""></a>${body}</main></html>`,
     { status: options.status ?? 200, headers },
   );
 }

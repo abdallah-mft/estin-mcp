@@ -29,7 +29,7 @@ const google = createServer(async (request, response) => {
 let worker;
 before(async () => {
   google.listen(GOOGLE_PORT);
-  const vars = { PUBLIC_URL: BASE, OTHER_URL: OTHER, TEST_GOOGLE_URL: GOOGLE, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" };
+  const vars = { PUBLIC_URL: BASE, OTHER_URL: OTHER, TEST_GOOGLE_URL: GOOGLE, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", STATS_KEY: "test-key" };
   worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", PORT, "--show-interactive-dev-session=false",
     ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = "";
@@ -322,6 +322,41 @@ test("feedback is checked, limited and stored as plain text", async () => {
   await sql("DELETE FROM feedback WHERE message LIKE 'e2e-test%'");
   const more = await Promise.all([1, 2, 3, 4].map(() => send({ ...good, kind: "x" })));
   assert.ok(more.some((response) => response.status === 429));
+});
+
+test("diagnostics count without keeping who or what was asked", async () => {
+  const page = () => fetch(`${BASE}/stats/test-key`);
+  for (const path of ["/stats/", "/stats/wrong", "/stats/test-key/x"]) assert.equal((await fetch(BASE + path)).status, 404);
+  const number = (html, label) => Number(html.match(new RegExp(`${label}<b>([\\d,]+)`))[1].replace(",", ""));
+  const reset = () => sql("DELETE FROM notes WHERE key = 'page'");
+  await new Promise((resolve) => setTimeout(resolve, 4500)); // counts of the tests before
+  await reset();
+  const before = await page();
+  assert.equal(before.status, 200);
+  assert.match(before.headers.get("x-robots-tag"), /noindex/);
+  const old = number(await before.text(), "Requests today");
+
+  account = { ...student, email: "stats.student@estin.dz" };
+  const client = await open((await connectApp()).saved.access_token);
+  account = student;
+  await call(client, "search_documents", { query: "zzsecretquestion" });
+  await call(client, "search_documents", { query: "regression", subject: "zz-invented" });
+  await call(client, "list_documents", { subject: "data-analysis" });
+  await call(client, "get_document", { id: "zz-no-such-document" });
+  assert.match(await (await page()).text(), new RegExp(`Requests today<b>${old.toLocaleString("en-US")}<`)); // kept for five minutes
+  await new Promise((resolve) => setTimeout(resolve, 4500));
+  await reset();
+  const html = await (await page()).text();
+  assert.equal(number(html, "Requests today"), old + 4);
+  assert.match(html, /Data analysis/);
+  const stored = JSON.stringify(await Promise.all(["events", "hours", "active", "days", "notes"].map((table) => sql(`SELECT * FROM ${table}`))));
+  for (const secret of ["zz", "@estin.dz", "stats.student"]) assert.ok(!stored.includes(secret) && !html.replace("an @estin.dz account", "").includes(secret), secret);
+});
+
+test("health says which version runs", async () => {
+  const response = await fetch(`${BASE}/health`);
+  const { ok, version } = await response.json();
+  assert.deepEqual([response.status, ok, typeof version], [200, true, "string"]);
 });
 
 test("app registration is limited", async () => {

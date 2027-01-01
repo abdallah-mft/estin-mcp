@@ -8,7 +8,7 @@ Course files are not in this repository. `raw/` holds the sources and `data/` th
 
 1. Add the cleaned Markdown under `data/` ([rules](CLEANING.md)).
 2. `python -I scripts/check.py` checks everything and rebuilds `data/index.json`.
-3. `python -I scripts/sync.py` sends only what is new, changed or removed. `--dry-run` only shows it.
+3. `python -I scripts/sync.py` sends only what is new, changed or removed. `--dry-run` only shows it. A big change goes in small files, so students can keep working. If it stops halfway, run it again.
 4. `npm run site` then `npm run deploy` in `server/` updates the numbers on the website.
 
 When a new year or semester is added, also update "Covered now" in `server/src/mcp.ts`. The specialities will need a new column in the database.
@@ -27,6 +27,8 @@ The relay (`server/relay/`) stands in front of the Worker, which also answers at
 | `src/google.ts` | Google sign-in and the `@estin.dz` check |
 | `src/mcp.ts` | MCP protocol and the three tools |
 | `src/courses.ts` | Listing, reading and keyword search |
+| `src/stats.ts`, `src/stats-page.ts` | Counts and the diagnostics page |
+| `scripts/` | Safe deploy and live check |
 | `src/kv.ts` | OAuth storage on D1 |
 | `src/pages.ts` | Sign-in, token, disconnect and feedback pages |
 | `relay/` | Main address: a relay on Cloudflare Pages that passes requests to the Worker |
@@ -41,10 +43,29 @@ npx wrangler d1 migrations apply DB --local
 python -I ../scripts/sync.py --local
 npm run check     # types
 npm test          # full sign-in and every tool, with a stand-in for Google
-npm run deploy    # the server, then the relay
+npm run deploy    # see below
+npm run live      # is the live server working?
 ```
 
-After changing `migrations/`, run `npx wrangler d1 migrations apply DB --remote` before deploying.
+### Update without breaking it
+
+`npm run deploy` runs the types and tests, applies new migrations, puts the new version online and checks it at both addresses. If the server does not work, it puts the old version back. It prints the command to go back later. Students stay connected, because sign-ins are in the database.
+
+- **Migrations only add.** The old version must still work with the new database, because it keeps running during a deploy and comes back after a failed one. To remove a column, first deploy code that does not use it.
+- **Keep both addresses and the three tool names.** Apps that are already connected use them.
+- `.github/workflows/watch.yml` checks the live server every two hours, and GitHub sends an email when it does not work. GitHub pauses it after 60 days without a commit: turn it on again in the Actions tab.
+
+### Diagnostics
+
+A page with the state of the server, the number of students, and what is used. It is at `/stats/<key>`, and anyone with the link can see it. To set or change the key:
+
+```sh
+npx wrangler secret put STATS_KEY
+```
+
+It only counts. A count names a document or subject only when it exists, so nothing a student typed is kept. To count students, the server keeps a hash of the address for one day. At night it becomes a number and is deleted. Counts are kept for 90 days.
+
+To also see how much of the free plan the whole account uses, create a Cloudflare API token with only the permission Account, Account Analytics, Read. Then run `npx wrangler secret put CF_ANALYTICS_TOKEN`, and `npx wrangler secret put CF_ACCOUNT_ID` with the account id.
 
 ### Google sign-in
 
@@ -72,4 +93,4 @@ To cancel only a personal token: `DELETE FROM tokens WHERE email = 'x@estin.dz'`
 
 ### Limits
 
-60 requests a minute per student. Per network address and minute: 300 on the sign-in pages, 20 app registrations, 5 feedback messages (300 a day in total). Queries are cut at 200 characters and 10 results. Free plan: 100,000 requests a day, 10 ms of CPU each, 500 MB of database.
+60 requests a minute per student. Per network address and minute: 300 on the sign-in pages, 20 app registrations, 5 feedback messages (300 a day in total). Queries are cut at 200 characters and 10 results. Free plan: 100,000 requests a day, 10 ms of CPU each, 500 MB of database, and a day 5 million rows read and 100,000 written. Counts are written together every few seconds to stay far below that.

@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +21,7 @@ SERVER = ROOT / "server"
 DATA = ROOT / "data"
 PART = 40_000  # characters returned by one get_document call: AI apps cut longer answers
 PAGE_MAX = 20_000  # a longer page is stored in pieces: one SQL statement is limited to 100 KB
+BATCH = 500_000  # characters sent to the database at once
 FORMAT = "1"  # change it to send every document again after changing how they are stored
 
 
@@ -111,15 +113,26 @@ def main():
     if len(removed) > max(3, len(live) // 10) and not options.allow_removal:
         sys.exit("Too many documents would be removed. Check data/, or add --allow-removal.")
 
-    sql = []
-    for i in changed + removed:
-        sql += [f"DELETE FROM pages WHERE doc_id = {quote(i)};", f"DELETE FROM documents WHERE id = {quote(i)};"]
-    for i in new + changed:
-        sql += insert(*local[i])
+    # The database does not answer while it imports a file, so a big change goes in small files with a pause between
+    # them. A document is never cut in two. If this stops halfway, run it again: it continues with what is missing.
+    batches, size = [[]], 0
+    for i in removed + changed + new:
+        sql = [] if i in new else [f"DELETE FROM pages WHERE doc_id = {quote(i)};", f"DELETE FROM documents WHERE id = {quote(i)};"]
+        sql += insert(*local[i]) if i in local else []
+        length = sum(map(len, sql))
+        if size and size + length > BATCH:
+            batches.append([])
+            size = 0
+        batches[-1] += sql
+        size += length
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "sync.sql"
-        file.write_text("\n".join(sql), encoding="utf-8", newline="\n")
-        wrangler(target, "--yes", "--file", str(file))
+        for number, sql in enumerate(batches, 1):
+            if number > 1 and not options.local:
+                time.sleep(3)
+            file.write_text("\n".join(sql), encoding="utf-8", newline="\n")
+            wrangler(target, "--yes", "--file", str(file))
+            print(f"  sent {number} of {len(batches)}")
     print("Done.")
 
 

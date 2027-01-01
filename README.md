@@ -47,7 +47,7 @@ Claude, ChatGPT, Grok, Mistral, Perplexity, Claude Code, Codex, Cursor, VS Code,
 
 - **It can only read.** It gets no access to your email, Drive or Elearn.
 - **It never sees your password.** Google confirms your `@estin.dz` account, then your app gets its own key. [Disconnect every app](https://estin-mcp.pages.dev/disconnect) when you want.
-- **Your questions are not kept.** The server keeps only your school address with your connection, to manage access. Your AI provider has its own rules.
+- **Your questions are not kept.** The server keeps your school address with your connection, to manage access. It also counts how often each app, module and document is used, without names. Your AI provider has its own rules.
 - **An AI can be wrong.** Check important answers, and [tell us](https://estin-mcp.pages.dev/#feedback) about mistakes.
 
 Setup, commands and maintenance are in the **[guide](docs/GUIDE.md)**.

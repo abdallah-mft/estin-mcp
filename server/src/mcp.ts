@@ -8,7 +8,8 @@
  * - 2025-11-25 and earlier: the client calls "initialize" first; no session is needed here
  */
 import { env } from "cloudflare:workers";
-import { type Filters, get, list, search } from "./courses";
+import { type Filters, NOTHING, get, list, search } from "./courses";
+import type { Result } from "./stats";
 
 const MODERN = "2026-07-28";
 const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -140,10 +141,21 @@ export function check(tool: Pick<Tool, "properties" | "required">, input: unknow
   return args;
 }
 
-async function callTool(db: D1Database, tool: Tool, input: unknown) {
+/** What a tool call was about, for the counts in stats.ts. */
+export type Called = { kind: string; what: string; result: Result; ms: number };
+
+async function callTool(db: D1Database, name: string, input: unknown, report: (called: Called) => void) {
+  const tool = TOOLS[name];
+  const start = Date.now();
+  const done = (result: Result, what = "") => report({ kind: name, what, result, ms: Date.now() - start });
   try {
-    return { content: [{ type: "text", text: await tool.run(db, check(tool, input)) }] };
+    const args = check(tool, input);
+    const text = await tool.run(db, args);
+    // The document or subject is named only when it was found, so nothing typed by a client is kept.
+    if (Object.values(NOTHING).includes(text)) done("empty"); else done("ok", String(args.id ?? args.subject ?? ""));
+    return { content: [{ type: "text", text }] };
   } catch (error) {
+    done(error instanceof ToolError ? "mistake" : "failed");
     if (!(error instanceof ToolError)) console.error("tool failed:", error);
     const text = error instanceof ToolError ? error.message : "The server had a problem. Try again in a moment.";
     return { content: [{ type: "text", text }], isError: true };
@@ -168,7 +180,7 @@ function decodeHeader(value: string | null) {
   }
 }
 
-export async function handle(request: Request, db: D1Database): Promise<Response> {
+export async function handle(request: Request, db: D1Database, report: (called: Called) => void): Promise<Response> {
   if (request.method !== "POST") {
     return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
   }
@@ -239,9 +251,8 @@ export async function handle(request: Request, db: D1Database): Promise<Response
     });
 
   if (method === "tools/call") {
-    const tool = typeof params.name === "string" && Object.hasOwn(TOOLS, params.name) ? TOOLS[params.name] : null;
-    if (!tool) return failure(id, modern ? 400 : 200, -32602, "Unknown tool");
-    return success(await callTool(db, tool, params.arguments));
+    if (typeof params.name !== "string" || !Object.hasOwn(TOOLS, params.name)) return failure(id, modern ? 400 : 200, -32602, "Unknown tool");
+    return success(await callTool(db, params.name, params.arguments, report));
   }
   if (method === "tools/list") return success({ tools: TOOL_LIST }, true);
   if (method === "server/discover") {

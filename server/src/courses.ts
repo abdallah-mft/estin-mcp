@@ -42,6 +42,13 @@ function describe(doc: Doc) {
   return facts.join(", ");
 }
 
+/** Answers that mean nothing was found. */
+export const NOTHING = {
+  list: "No document matches. Call list_documents with no filter to see the subjects.",
+  words: "The query has no searchable word.",
+  search: "Nothing found. Most documents are in French: try French keywords, or fewer words.",
+};
+
 /** With no filter: the subjects. With filters: the matching documents. */
 export async function list(db: D1Database, filters: Filters, offset: number) {
   const { sql, values } = where(filters);
@@ -65,7 +72,7 @@ export async function list(db: D1Database, filters: Filters, offset: number) {
     .prepare(`SELECT * FROM documents d WHERE 1${sql} ORDER BY year, semester, subject, type, id LIMIT ? OFFSET ?`)
     .bind(...values, size + 1, offset)
     .all<Doc>();
-  if (!results.length) return "No document matches. Call list_documents with no filter to see the subjects.";
+  if (!results.length) return NOTHING.list;
   const lines = results.slice(0, size).map((doc) => `- ${doc.id}\n  ${doc.title} (${describe(doc)})`);
   if (results.length > size) lines.push(`More documents: call again with offset ${offset + size}.`);
   return lines.join("\n");
@@ -111,7 +118,7 @@ type Hit = Doc & { page: number; part: number; snippet: string };
 
 export async function search(db: D1Database, query: string, filters: Filters, limit: number) {
   const words = terms(query);
-  if (!words.length) return "The query has no searchable word.";
+  if (!words.length) return NOTHING.words;
   const { sql, values } = where(filters);
   // The best pages are chosen inside the index, and only those are joined. Joining first read about
   // 4,300 rows for a broad search instead of 150, and the free plan allows 5 million a day.
@@ -141,7 +148,7 @@ export async function search(db: D1Database, query: string, filters: Filters, li
   };
   add(await run(words.join(" AND ")));
   if (hits.length < limit && words.length > 1) add(await run(words.join(" OR ")));
-  if (!hits.length) return "Nothing found. Most documents are in French: try French keywords, or fewer words.";
+  if (!hits.length) return NOTHING.search;
 
   return hits
     .map((hit) => {

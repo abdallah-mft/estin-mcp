@@ -5,10 +5,12 @@ import {
   authorizationErrorRedirect,
 } from "@cloudflare/workers-oauth-provider";
 import { type Env, type Props, SCOPE } from "./env";
-import { Refused, random, sha256, signInUrl, verifiedEmail } from "./google";
+import { Refused, WrongAccount, random, sha256, signInUrl, verifiedEmail } from "./google";
 import { d1kv, deleteExpired } from "./kv";
-import { handle } from "./mcp";
+import { type Called, handle } from "./mcp";
 import * as pages from "./pages";
+import { appName, count, tidy } from "./stats";
+import { statsPage } from "./stats-page";
 
 const TOKEN_DAYS = 180;
 const DAY = 86400;
@@ -28,13 +30,20 @@ const isBlocked = async (db: D1Database, email: string) =>
 /** Runs for /mcp, after the token has been checked. */
 const api = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    const { email } = (ctx as ExecutionContext & { props: Props }).props;
-    // Checked on every request, so blocking a student takes effect at once.
-    if (await isBlocked(env.DB, email)) return Response.json({ error: "This account was blocked." }, { status: 403 });
+    const { email, app } = (ctx as ExecutionContext & { props: Props }).props;
     if (!(await env.USER_LIMIT.limit({ key: email })).success) {
       return Response.json({ error: "Too many requests. Wait a minute." }, { status: 429, headers: { "Retry-After": "60" } });
     }
-    return handle(request, env.DB);
+    // The block list is checked on every request, so blocking a student takes effect at once. It is read
+    // together with the answer to save a trip to the database, and a blocked student never gets that answer.
+    let called: Called | undefined;
+    const [blocked, answer] = await Promise.all([isBlocked(env.DB, email), handle(request, env.DB, (call) => (called = call))]);
+    if (blocked) return Response.json({ error: "This account was blocked." }, { status: 403 });
+    if (called) {
+      const agent = appName(request.headers.get("User-Agent") ?? "");
+      ctx.waitUntil(count(env.DB, { ...called, app: agent === "Other" ? (app ?? agent) : agent, email }));
+    }
+    return answer;
   },
 };
 
@@ -57,23 +66,37 @@ async function authorize(request: Request, env: Env) {
   return redirect(await signInUrl(env, state, verifier), headers);
 }
 
-async function callback(request: Request, env: Env) {
+/** The school account that signed in. Counts it, and the accounts that are not from the school. */
+async function signedIn(env: Env, ctx: ExecutionContext, app: string, code: string, verifier: string) {
+  const counted = (result: "ok" | "refused") => ctx.waitUntil(count(env.DB, { kind: "sign-in", app, result }));
+  try {
+    const email = await verifiedEmail(env, code, verifier);
+    counted("ok");
+    return email;
+  } catch (error) {
+    if (error instanceof WrongAccount) counted("refused");
+    throw error;
+  }
+}
+
+async function callback(request: Request, env: Env, ctx: ExecutionContext) {
   const params = new URL(request.url).searchParams;
   const direct = DIRECT.find((page) => params.get("state")?.startsWith(`${page}.`));
-  if (direct) return finishDirect(request, env, direct, params);
+  if (direct) return finishDirect(request, env, ctx, direct, params);
 
   const { request: original, data, headers } = await env.OAUTH_PROVIDER.finishUpstream<{ verifier: string }>(request);
   const code = params.get("code");
   if (!code) return redirect(authorizationErrorRedirect(original, "access_denied"), headers);
 
-  const email = await verifiedEmail(env, code, data.verifier);
+  const app = appName(`${original.clientId} ${original.redirectUri}`);
+  const email = await signedIn(env, ctx, app, code, data.verifier);
   if (await isBlocked(env.DB, email)) throw new Refused("This account was blocked.");
   const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
     request: original,
     userId: await sha256(email), // the user id is part of each token, so it is not the address itself
     metadata: {},
     scope: [SCOPE],
-    props: { email } satisfies Props,
+    props: { email, app } satisfies Props,
   });
   return redirect(redirectTo, headers);
 }
@@ -93,14 +116,14 @@ async function startDirect(request: Request, env: Env, page: Direct) {
   return redirect(await signInUrl(env, state, verifier), headers);
 }
 
-async function finishDirect(request: Request, env: Env, page: Direct, params: URLSearchParams) {
+async function finishDirect(request: Request, env: Env, ctx: ExecutionContext, page: Direct, params: URLSearchParams) {
   const cookie = request.headers.get("Cookie")?.match(new RegExp(`(?:^|; )${DIRECT_COOKIE}=([^;]+)`))?.[1] ?? "";
   const [state, verifier] = cookie.split("~");
   if (!verifier || state !== params.get("state")) throw new Refused("This page expired. Open it again.");
   const code = params.get("code");
   if (!code) throw new Refused("The sign-in was cancelled.");
 
-  const email = await verifiedEmail(env, code, verifier);
+  const email = await signedIn(env, ctx, "Website", code, verifier);
   const headers = new Headers({ "Set-Cookie": `${DIRECT_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
   if (page === "disconnect") {
     await disconnect(env, email);
@@ -157,19 +180,30 @@ async function saveFeedback(request: Request, env: Env) {
   return answer("Thank you", "Your message was sent.", 200);
 }
 
+/** For scripts/smoke.mjs: is this version running, and can it read and search the courses? */
+async function health(env: Env) {
+  const found = await env.DB.batch([
+    env.DB.prepare("SELECT id FROM documents LIMIT 1"),
+    env.DB.prepare("SELECT rowid FROM pages_fts WHERE pages_fts MATCH 'exercice' LIMIT 1"),
+  ]).then((results) => results.every((result) => result.results.length), (error) => (console.error("health:", error), false));
+  return Response.json({ ok: found, version: env.VERSION.id }, { status: found ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+}
+
 const site = {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const { pathname } = new URL(request.url);
     const route = `${request.method} ${pathname}`;
     try {
       if (route === "GET /authorize" || route === "POST /authorize") return await authorize(request, env);
-      if (route === "GET /callback") return await callback(request, env);
+      if (route === "GET /callback") return await callback(request, env, ctx);
       if (route === "GET /token") return pages.tokenStart();
       if (route === "POST /token") return await startDirect(request, env, "token");
       if (route === "GET /disconnect") return pages.disconnectStart();
       if (route === "POST /disconnect") return await startDirect(request, env, "disconnect");
       if (route === "GET /feedback") return redirect("/#feedback");
       if (route === "POST /feedback") return await saveFeedback(request, env);
+      if (route === "GET /health") return await health(env);
+      if (env.STATS_KEY && route === `GET /stats/${env.STATS_KEY}`) return await statsPage(env);
       return pages.message("Page not found", "The server address ends with /mcp.", 404);
     } catch (error) {
       if (error instanceof AuthorizationError && error.redirectTo) return redirect(error.redirectTo);
@@ -229,6 +263,6 @@ export default {
     return providerFor(base).fetch(request, { ...env, PUBLIC_URL: base, OAUTH_KV: d1kv(env.DB) } as Env, ctx);
   },
   async scheduled(_event: ScheduledController, env: Env) {
-    await deleteExpired(env.DB);
+    await Promise.all([deleteExpired(env.DB), tidy(env.DB)]);
   },
 } satisfies ExportedHandler<Env>;

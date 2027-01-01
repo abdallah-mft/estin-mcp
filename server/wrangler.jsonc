@@ -8,7 +8,7 @@
   // The public website, built by site/build.py. Other paths go to the Worker.
   "assets": { "directory": "./public" },
   // The main address is a relay on Cloudflare Pages: see relay/. The other one is the Worker's own.
-  "vars": { "PUBLIC_URL": "https://estin-mcp.pages.dev", "OTHER_URL": "https://estin-mcp.w-meftah.workers.dev" },
+  "vars": { "DATABASE_ID": "0f94001c-480d-419a-a508-b49c26066936", "PUBLIC_URL": "https://estin-mcp.pages.dev", "OTHER_URL": "https://estin-mcp.w-meftah.workers.dev" },
   "d1_databases": [
     { "binding": "DB", "database_name": "estin-mcp", "database_id": "0f94001c-480d-419a-a508-b49c26066936", "migrations_dir": "migrations" }
   ],
@@ -18,6 +18,10 @@
     { "name": "REGISTER_LIMIT", "namespace_id": "4103", "simple": { "limit": 20, "period": 60 } },
     { "name": "FEEDBACK_LIMIT", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } }
   ],
+  "version_metadata": { "binding": "VERSION" },
+  // Half the size, so a new copy of the server starts with less processor time. Errors still name the real lines.
+  "minify": true,
+  "upload_source_maps": true,
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
 }

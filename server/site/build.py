@@ -587,7 +587,7 @@ def main():
 <section class="security" id="security"><div class="wrap"><h2>Security</h2><dl>
   <div>{pane("student", 0)}<dt>Only ESTIN students</dt><dd>Google confirms your @estin.dz account. The server never sees your password.</dd></div>
   <div>{pane("eye", 1)}<dt>It can only read</dt><dd>It cannot change anything, and it gets no access to your email, Drive or Elearn.</dd></div>
-  <div>{pane("quiet", 2)}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, to manage access.</dd></div>
+  <div>{pane("quiet", 2)}<dt>Your questions are not kept</dt><dd>The server keeps your school address with your connection, and counts its use without names.</dd></div>
   <div>{pane("leave", 3)}<dt>Leave when you want</dt><dd><a href="/disconnect">Disconnect every app</a> and cancel your token.</dd></div>
 </dl></div></section>
 <section class="inside wrap" id="inside"><h2>How it works inside</h2>

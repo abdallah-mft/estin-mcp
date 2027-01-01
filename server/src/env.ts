@@ -12,12 +12,20 @@ export interface Env {
   OTHER_URL: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
+  /** The secret end of the diagnostics address, /stats/<key>. Without it, the page does not exist. */
+  STATS_KEY?: string;
+  /** Optional, for the "Free plan" part of the diagnostics: a token that can only read analytics. */
+  CF_ANALYTICS_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
+  DATABASE_ID: string;
+  VERSION: WorkerVersionMetadata;
   /** Set only in local tests, to replace Google with a stand-in. */
   TEST_GOOGLE_URL?: string;
   OAUTH_PROVIDER: OAuthHelpers;
 }
 
-export type Props = { email: string };
+/** "app" is missing in connections made before it existed. */
+export type Props = { email: string; app?: string };
 
 export const SCOPE = "courses:read";
 export const DOMAIN = "estin.dz";
