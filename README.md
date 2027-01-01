@@ -4,9 +4,9 @@ Study server for ESTIN students, made by students (not an official ESTIN service
 
 Covered now: 2CS semester 1. Not yet: 1CP, 2CP, 1CS, and the AI, cybersecurity and IoT specialities (2CS semester 2 and 3CS).
 
-Address: `https://estin-mcp.w-meftah.workers.dev/mcp`. The home page of the same address explains how to connect each app.
+Address: `https://estin-mcp.pages.dev/mcp`. The home page of the same address explains how to connect each app.
 
-The same server also answers at `https://estin-mcp.pages.dev/mcp`, through a small relay on Cloudflare Pages (`server/relay/`). A connection made with one address works only with that address, so keep both online.
+It is a small relay on Cloudflare Pages (`server/relay/`) in front of the Worker, which also answers at its own address, `https://estin-mcp.w-meftah.workers.dev/mcp`. A connection made with one address works only with that address, so keep both online.
 
 Course files are not in this repository. `raw/` holds the sources and `data/` the cleaned output. Both stay on the maintainer's machine: back them up.
 
@@ -33,7 +33,7 @@ A Cloudflare Worker (free plan) with one D1 database, in `server/`.
 | `src/courses.ts` | Listing, reading and keyword search |
 | `src/kv.ts` | OAuth storage on D1 |
 | `src/pages.ts` | Sign-in, token, disconnect and feedback pages |
-| `relay/` | Second address: a relay on Cloudflare Pages that passes requests to the Worker |
+| `relay/` | Main address: a relay on Cloudflare Pages that passes requests to the Worker |
 | `site/build.py` | Builds the website in `public/` (`npm run site`) |
 | `site/logos/` | Logos of the apps on the website |
 

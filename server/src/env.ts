@@ -8,7 +8,7 @@ export interface Env {
   FEEDBACK_LIMIT: RateLimit;
   /** The address of the current request: PUBLIC_URL from the configuration, or OTHER_URL. */
   PUBLIC_URL: string;
-  /** A second address of the same server. Apps connected to either one keep working. */
+  /** The Worker's own address, used before the relay existed. Apps connected to it keep working. */
   OTHER_URL: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;

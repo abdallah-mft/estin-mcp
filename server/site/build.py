@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "server" / "public"
-URL = "https://estin-mcp.w-meftah.workers.dev/mcp"
+URL = "https://estin-mcp.pages.dev/mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
 ELEARN = "https://estin-elearn.w-meftah.workers.dev"
 
@@ -411,7 +411,7 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
       <div class="stage" aria-hidden="true">
         <p class="say">Copy one address.</p>
         <div class="screen">
-          <div class="pane p-copy"><p class="big-address">{URL.removeprefix("https://").replace("w-meftah", "<wbr>w-meftah").replace("/mcp", "<wbr>/mcp")}</p><span class="btn do-copy">{icon("copy")}<span>Copy the address</span></span></div>
+          <div class="pane p-copy"><p class="big-address">{URL.removeprefix("https://").replace("/mcp", "<wbr>/mcp")}</p><span class="btn do-copy">{icon("copy")}<span>Copy the address</span></span></div>
           <div class="pane p-app win">{BAR.format("Your AI app")}<div class="in">
             <div class="marks">{"".join(map(logo, ("claude", "openai", "grok", "mistral", "cursor", "vscode")))}</div><h3>Add a connector</h3>
             <div class="field"><span>Name</span><p class="f-name"><code>ESTIN materials</code></p></div>
