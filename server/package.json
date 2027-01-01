@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy && npm run relay",
+    "relay": "node relay/build.mjs && wrangler pages deploy --cwd relay --branch main --commit-dirty=true",
     "check": "tsc --noEmit",
     "test": "node --test test/",
     "site": "python -I site/build.py",

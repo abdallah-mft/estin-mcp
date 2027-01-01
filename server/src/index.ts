@@ -4,15 +4,12 @@ import {
   OAuthProvider,
   authorizationErrorRedirect,
 } from "@cloudflare/workers-oauth-provider";
-import { env as globalEnv } from "cloudflare:workers";
 import { type Env, type Props, SCOPE } from "./env";
 import { Refused, random, sha256, signInUrl, verifiedEmail } from "./google";
 import { d1kv, deleteExpired } from "./kv";
 import { handle } from "./mcp";
 import * as pages from "./pages";
 
-const URL_BASE = (globalEnv as unknown as Env).PUBLIC_URL;
-const RESOURCE = `${URL_BASE}/mcp`;
 const TOKEN_DAYS = 180;
 const DAY = 86400;
 const MAX_FORM = 32 * 1024;
@@ -87,7 +84,7 @@ type Direct = (typeof DIRECT)[number];
 const DIRECT_COOKIE = "__Host-estin-direct";
 
 async function startDirect(request: Request, env: Env, page: Direct) {
-  if (request.headers.get("Origin") !== URL_BASE) return pages.message("Try again", "Open the page again and use its button.", 403);
+  if (request.headers.get("Origin") !== env.PUBLIC_URL) return pages.message("Try again", "Open the page again and use its button.", 403);
   const state = `${page}.${random()}`;
   const verifier = random();
   const headers = new Headers({
@@ -114,7 +111,7 @@ async function finishDirect(request: Request, env: Env, page: Direct, params: UR
   await env.DB.prepare("INSERT OR REPLACE INTO tokens (hash, email, expires) VALUES (?, ?, ?)")
     .bind(await sha256(token), email, Math.floor(Date.now() / 1000) + TOKEN_DAYS * DAY)
     .run();
-  return pages.tokenDone(token, URL_BASE, headers);
+  return pages.tokenDone(token, env.PUBLIC_URL, headers);
 }
 
 /** Ends every app connection of a student, and their personal token. */
@@ -137,7 +134,7 @@ async function saveFeedback(request: Request, env: Env) {
   // The form asks for JSON and stays on its page. Without JavaScript, the browser opens the answer as a page.
   const answer = (title: string, detail: string, status: number) =>
     request.headers.get("Accept") === "application/json" ? Response.json({ title, detail }, { status }) : pages.message(title, detail, status);
-  if (request.headers.get("Origin") !== URL_BASE) return answer("Try again", "Open the page again and use its button.", 403);
+  if (request.headers.get("Origin") !== env.PUBLIC_URL) return answer("Try again", "Open the page again and use its button.", 403);
   if (!(await env.FEEDBACK_LIMIT.limit({ key: clientIp(request) })).success) {
     return answer("Too many messages", "Wait a minute, then send it again.", 429);
   }
@@ -184,7 +181,8 @@ const site = {
   },
 };
 
-const provider = new OAuthProvider<Env>({
+/** Sign-in for one address of the server: each app connection belongs to the address it was made with. */
+const createProvider = (base: string) => new OAuthProvider<Env>({
   apiRoute: "/mcp",
   apiHandler: api as never,
   defaultHandler: site as never,
@@ -194,7 +192,7 @@ const provider = new OAuthProvider<Env>({
   clientIdMetadataDocumentEnabled: true,
   scopesSupported: [SCOPE],
   requiredScopes: [SCOPE],
-  resourceMetadata: { resource: RESOURCE, authorization_servers: [URL_BASE], resource_name: "ESTIN courses" },
+  resourceMetadata: { resource: `${base}/mcp`, authorization_servers: [base], resource_name: "ESTIN courses" },
   accessTokenTTL: 8 * 3600,
   refreshTokenIdleTTL: 90 * DAY,
   resolveExternalToken: async ({ token, env }) => {
@@ -202,13 +200,21 @@ const provider = new OAuthProvider<Env>({
     const row = await (env as Env).DB.prepare("SELECT email FROM tokens WHERE hash = ? AND expires > ?")
       .bind(await sha256(token), Math.floor(Date.now() / 1000))
       .first<{ email: string }>();
-    return row && { props: { email: row.email } satisfies Props, audience: RESOURCE };
+    return row && { props: { email: row.email } satisfies Props, audience: `${base}/mcp` };
   },
 });
 
+const providers = new Map<string, OAuthProvider<Env>>();
+function providerFor(base: string) {
+  let provider = providers.get(base);
+  if (!provider) providers.set(base, (provider = createProvider(base)));
+  return provider;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    const { pathname } = new URL(request.url);
+    const { pathname, origin } = new URL(request.url);
+    const base = origin === env.OTHER_URL ? env.OTHER_URL : env.PUBLIC_URL;
     if (pathname !== "/mcp") {
       if (!(await env.IP_LIMIT.limit({ key: clientIp(request) })).success) return tooMany();
       // These pages take short forms only. Without a limit, large bodies could fill the database.
@@ -220,7 +226,7 @@ export default {
       }
       if (pathname === "/oauth/register" && !(await env.REGISTER_LIMIT.limit({ key: clientIp(request) })).success) return tooMany();
     }
-    return provider.fetch(request, { ...env, OAUTH_KV: d1kv(env.DB) } as Env, ctx);
+    return providerFor(base).fetch(request, { ...env, PUBLIC_URL: base, OAUTH_KV: d1kv(env.DB) } as Env, ctx);
   },
   async scheduled(_event: ScheduledController, env: Env) {
     await deleteExpired(env.DB);

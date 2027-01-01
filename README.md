@@ -6,6 +6,8 @@ Covered now: 2CS semester 1. Not yet: 1CP, 2CP, 1CS, and the AI, cybersecurity a
 
 Address: `https://estin-mcp.w-meftah.workers.dev/mcp`. The home page of the same address explains how to connect each app.
 
+The same server also answers at `https://estin-mcp.pages.dev/mcp`, through a small relay on Cloudflare Pages (`server/relay/`). A connection made with one address works only with that address, so keep both online.
+
 Course files are not in this repository. `raw/` holds the sources and `data/` the cleaned output. Both stay on the maintainer's machine: back them up.
 
 ## Add or change documents
@@ -31,6 +33,7 @@ A Cloudflare Worker (free plan) with one D1 database, in `server/`.
 | `src/courses.ts` | Listing, reading and keyword search |
 | `src/kv.ts` | OAuth storage on D1 |
 | `src/pages.ts` | Sign-in, token, disconnect and feedback pages |
+| `relay/` | Second address: a relay on Cloudflare Pages that passes requests to the Worker |
 | `site/build.py` | Builds the website in `public/` (`npm run site`) |
 | `site/logos/` | Logos of the apps on the website |
 
@@ -41,14 +44,14 @@ npx wrangler d1 migrations apply DB --local
 python -I ../scripts/sync.py --local
 npm run check     # types
 npm test          # full sign-in and every tool, with a stand-in for Google
-npm run deploy
+npm run deploy    # the server, then the relay
 ```
 
 After changing `migrations/`, run `npx wrangler d1 migrations apply DB --remote` before deploying.
 
 ### Google sign-in
 
-Create an OAuth client (type: web application) in the Google Cloud console with the redirect address `https://estin-mcp.w-meftah.workers.dev/callback`, then store it, never in a file:
+Create an OAuth client (type: web application) in the Google Cloud console with the redirect addresses `https://estin-mcp.w-meftah.workers.dev/callback` and `https://estin-mcp.pages.dev/callback`, then store it, never in a file:
 
 ```sh
 npx wrangler secret put GOOGLE_CLIENT_ID

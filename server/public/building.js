@@ -1,5 +1,6 @@
 // The school building around the security points: light follows the mouse on the glass,
 // and the roof edge bends like a string when the mouse touches it.
+// With animations turned off on the computer, the light and the roof edge still follow the mouse, but nothing swings.
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const wall = document.querySelector(".security dl");
 
@@ -73,6 +74,9 @@ const swing = animate((passed) => {
     const before = string.bend;
     string.bend += (string.goal - string.bend) * (1 - Math.exp(-passed / 0.035));
     string.speed = (string.bend - before) / passed;
+  } else if (calm) {
+    string.bend *= Math.exp(-passed / 0.06);
+    string.speed = 0;
   } else {
     for (let step = 0; step < 4; step++) { // a spring that loses its energy
       string.speed += (-620 * string.bend - 5.5 * string.speed) * passed / 4;
@@ -111,31 +115,29 @@ function touchRoof(x, y) {
   swing();
 }
 
-if (!calm) {
-  let lifted; // a tap is shorter than the effect, so the effect stays a moment after the finger leaves
-  for (const type of ["pointermove", "pointerdown"]) {
-    addEventListener(type, ({ clientX: x, clientY: y }) => {
-      clearTimeout(lifted);
-      const box = wall.getBoundingClientRect();
-      const near = y > box.top - REACH && y < box.bottom + REACH;
-      if (near || lamp) {
-        lamp = near ? { x, y } : null;
-        shine();
-      }
-      touchRoof(x, y);
-      if (!string.held) swing();
-    }, { passive: true });
-  }
-  const leave = () => {
-    lamp = null;
-    string.held = false;
-    shine();
-    swing();
-  };
-  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => {
-    if (event.pointerType !== "touch") return;
+let lifted; // a tap is shorter than the effect, so the effect stays a moment after the finger leaves
+for (const type of ["pointermove", "pointerdown"]) {
+  addEventListener(type, ({ clientX: x, clientY: y }) => {
     clearTimeout(lifted);
-    lifted = setTimeout(leave, 250);
-  });
-  document.documentElement.addEventListener("pointerleave", (event) => { if (event.pointerType !== "touch") leave(); });
+    const box = wall.getBoundingClientRect();
+    const near = y > box.top - REACH && y < box.bottom + REACH;
+    if (near || lamp) {
+      lamp = near ? { x, y } : null;
+      shine();
+    }
+    touchRoof(x, y);
+    if (!string.held) swing();
+  }, { passive: true });
 }
+const leave = () => {
+  lamp = null;
+  string.held = false;
+  shine();
+  swing();
+};
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => {
+  if (event.pointerType !== "touch") return;
+  clearTimeout(lifted);
+  lifted = setTimeout(leave, 250);
+});
+document.documentElement.addEventListener("pointerleave", (event) => { if (event.pointerType !== "touch") leave(); });

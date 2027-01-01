@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const PORT = 8791, GOOGLE_PORT = 8792;
-const BASE = `http://localhost:${PORT}`, GOOGLE = `http://localhost:${GOOGLE_PORT}`;
+const BASE = `http://localhost:${PORT}`, OTHER = `http://127.0.0.1:${PORT}`, GOOGLE = `http://localhost:${GOOGLE_PORT}`;
 const student = { iss: "https://accounts.google.com", aud: "test-client", email: "test.student@estin.dz", email_verified: true, hd: "estin.dz" };
 
 let account = student; // what Google will say about the next sign-in
@@ -29,7 +29,7 @@ const google = createServer(async (request, response) => {
 let worker;
 before(async () => {
   google.listen(GOOGLE_PORT);
-  const vars = { PUBLIC_URL: BASE, TEST_GOOGLE_URL: GOOGLE, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" };
+  const vars = { PUBLIC_URL: BASE, OTHER_URL: OTHER, TEST_GOOGLE_URL: GOOGLE, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" };
   worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", PORT, "--show-interactive-dev-session=false",
     ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = "";
@@ -47,8 +47,9 @@ after(() => { worker.kill(); google.close(); });
 // ---- a very small browser ----
 class Browser {
   jar = new Map();
+  constructor(base = BASE) { this.base = base; }
   async go(url, options = {}) {
-    const response = await fetch(url, { redirect: "manual", ...options, headers: { Cookie: [...this.jar].map((c) => c.join("=")).join("; "), Origin: BASE, ...options.headers } });
+    const response = await fetch(url, { redirect: "manual", ...options, headers: { Cookie: [...this.jar].map((c) => c.join("=")).join("; "), Origin: this.base, ...options.headers } });
     for (const cookie of response.headers.getSetCookie()) {
       const [, name, value] = cookie.match(/^([^=]+)=([^;]*)/);
       /Max-Age=0/i.test(cookie) ? this.jar.delete(name) : this.jar.set(name, value);
@@ -63,6 +64,7 @@ class Browser {
     const code = crypto.randomUUID();
     codes.set(code, url.searchParams.get("code_challenge"));
     const back = new URL(url.searchParams.get("redirect_uri"));
+    assert.equal(back.origin, this.base); // the sign-in comes back to the address it started from
     back.search = new URLSearchParams({ code, state: url.searchParams.get("state") });
     return back;
   }
@@ -89,12 +91,12 @@ function oauthClient() {
 }
 
 /** Full sign-in the way a real app does it. Returns the OAuth state with tokens. */
-async function connectApp() {
+async function connectApp(base = BASE) {
   const auth = oauthClient();
-  const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { authProvider: auth });
+  const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { authProvider: auth });
   await assert.rejects(new Client({ name: "t", version: "1" }).connect(transport)); // 401, then discovery and registration
   assert.ok(auth.url, "the client did not reach the sign-in page");
-  const done = await new Browser().signIn(auth.url);
+  const done = await new Browser(base).signIn(auth.url);
   assert.equal(done.status, 302, await done.text());
   const back = new URL(done.headers.get("location"));
   assert.equal(back.origin, "http://localhost:9999");
@@ -118,7 +120,7 @@ const sql = (command) => new Promise((resolve, reject) => {
   p.stdout.on("data", (d) => (out += d));
   p.on("close", (code) => (code ? reject(new Error(`sql failed: ${command}`)) : resolve(JSON.parse(out)[0].results)));
 });
-const raw = (token, body, headers = {}) => fetch(`${BASE}/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token && { Authorization: `Bearer ${token}` }), ...headers }, body: JSON.stringify(body) });
+const raw = (token, body, headers = {}, base = BASE) => fetch(`${base}/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token && { Authorization: `Bearer ${token}` }), ...headers }, body: JSON.stringify(body) });
 
 test("without a token: 401 that points to the sign-in", async () => {
   const response = await raw(null, { jsonrpc: "2.0", id: 1, method: "tools/list" });
@@ -147,6 +149,24 @@ test("sign in, then use every tool, as an old and as a new client", async () => 
     assert.match((await call(client, "search_documents", { query: "chemin critique PERT", subject: "project-management" })).text, /\*\*critique/i);
     await client.close();
   }
+});
+
+test("the second address works on its own, and the first one keeps working", async (t) => {
+  account = { ...student, email: "second.student@estin.dz" }; // the limit of requests is per student
+  t.after(() => (account = student));
+  const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+  const refused = await raw(null, list, {}, OTHER);
+  assert.match(refused.headers.get("www-authenticate"), new RegExp(`resource_metadata="${OTHER}/`));
+  const [first, second] = [await connectApp(), await connectApp(OTHER)];
+  const status = async (auth, base) => (await raw(auth.saved.access_token, list, {}, base)).status;
+  assert.deepEqual([await status(first, BASE), await status(second, OTHER)], [200, 200]);
+  assert.deepEqual([await status(first, OTHER), await status(second, BASE)], [401, 401]); // a connection belongs to its address
+  const browser = new Browser(OTHER);
+  const start = await browser.go(`${OTHER}/token`, { method: "POST" });
+  const page = await (await browser.go(browser.google(start.headers.get("location")))).text();
+  const token = page.match(/<pre>(estin_[^<]+)<\/pre>/)[1];
+  assert.ok(page.includes(`${OTHER}/mcp`));
+  for (const base of [BASE, OTHER]) assert.equal((await raw(token, list, {}, base)).status, 200); // a personal token works on both
 });
 
 test("documents, search and bad input", async () => {

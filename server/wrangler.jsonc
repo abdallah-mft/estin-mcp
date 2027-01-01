@@ -7,7 +7,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // The public website, built by site/build.py. Other paths go to the Worker.
   "assets": { "directory": "./public" },
-  "vars": { "PUBLIC_URL": "https://estin-mcp.w-meftah.workers.dev" },
+  // The second address is a relay on Cloudflare Pages: see relay/.
+  "vars": { "PUBLIC_URL": "https://estin-mcp.w-meftah.workers.dev", "OTHER_URL": "https://estin-mcp.pages.dev" },
   "d1_databases": [
     { "binding": "DB", "database_name": "estin-mcp", "database_id": "0f94001c-480d-419a-a508-b49c26066936", "migrations_dir": "migrations" }
   ],
