@@ -5,7 +5,9 @@
 import type { Env } from "./env";
 import { sha256 } from "./google";
 
-const WAIT = 4000; // ms
+/** Tool calls a student can make in a day. One question takes about 2 to 5. Keeps one runaway AI from using the free plan of everybody. */
+export const DAILY = 200;
+const WAIT = 15_000; // ms. Longer means fewer writes, but a request can only go on for 30 seconds after its answer.
 const KEEP_DAYS = 90;
 const FRESH = 300; // seconds the calculated page is kept
 
@@ -22,39 +24,48 @@ const APPS: [RegExp, string][] = [
 ];
 export const appName = (text: string) => APPS.find(([pattern]) => pattern.test(text))?.[1] ?? "Other";
 
-export type Result = "ok" | "empty" | "mistake" | "failed" | "refused";
-type Event = { kind: string; app: string; what?: string; result: Result; ms?: number; email?: string };
+/** A student on one day: a hash, so the address is not in the counts. */
+export const who = async (email: string, day: string) => (await sha256(`${day} ${email}`)).slice(0, 16);
 
+export type Result = "ok" | "empty" | "mistake" | "failed" | "refused" | "limit";
+type Event = { kind: string; app: string; what?: string[]; result: Result; ms?: number; email?: string };
+
+const ALSO = "read-also";
 let events = new Map<string, number>();
 let hours = new Map<string, { n: number; failed: number; ms: number; slowest: number }>();
-let active = new Set<string>();
+let used = new Map<string, number>();
 let writing = 0; // when the next write was planned
 
-export async function count(db: D1Database, { kind, app, what = "", result, ms, email }: Event) {
+export async function count(env: Env, { kind, app, what = [], result, ms, email }: Event) {
+  const db = env.DB;
+  const wait = Number(env.STATS_WAIT ?? WAIT);
   const now = local();
-  const key = JSON.stringify([now.slice(0, 10), kind, app, what, result]);
-  events.set(key, (events.get(key) ?? 0) + 1);
+  const add = (map: Map<string, number>, ...key: string[]) => map.set(JSON.stringify(key), (map.get(JSON.stringify(key)) ?? 0) + 1);
+  const day = now.slice(0, 10);
+  add(events, day, kind, app, what[0] ?? "", result);
+  // One call can read several documents. The others count as documents, not as calls.
+  for (const other of what.slice(1)) add(events, day, ALSO, app, other, result);
   if (ms !== undefined) {
     const hour = `${now.slice(0, 10)} ${now.slice(11, 13)}`;
     const sum = hours.get(hour) ?? { n: 0, failed: 0, ms: 0, slowest: 0 };
     hours.set(hour, { n: sum.n + 1, failed: sum.failed + Number(result === "failed"), ms: sum.ms + ms, slowest: Math.max(sum.slowest, ms) });
   }
-  if (email) active.add(JSON.stringify([now.slice(0, 10), (await sha256(`${now.slice(0, 10)} ${email}`)).slice(0, 16)]));
+  if (email && result !== "limit") add(used, day, await who(email, day));
 
-  if (Date.now() - writing < WAIT * 3) return; // another request will write these too
+  if (Date.now() - writing < wait * 3) return; // another request will write these too
   writing = Date.now();
-  await new Promise((resolve) => setTimeout(resolve, WAIT));
+  await new Promise((resolve) => setTimeout(resolve, wait));
   const batch = [
     ...[...events].map(([key, n]) =>
       db.prepare("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n").bind(...JSON.parse(key), n)),
     ...[...hours].map(([hour, h]) =>
       db.prepare("INSERT INTO hours VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n, failed = failed + excluded.failed, ms = ms + excluded.ms, slowest = MAX(slowest, excluded.slowest)")
         .bind(hour, h.n, h.failed, h.ms, h.slowest)),
-    ...[...active].map((key) => db.prepare("INSERT OR IGNORE INTO active VALUES (?, ?)").bind(...JSON.parse(key))),
+    ...[...used].map(([key, n]) => db.prepare("INSERT INTO used VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n").bind(...JSON.parse(key), n)),
   ];
   events = new Map();
   hours = new Map();
-  active = new Set();
+  used = new Map();
   writing = 0;
   await db.batch(batch).catch((error) => console.error("counts were not saved:", error));
 }
@@ -63,8 +74,8 @@ export async function count(db: D1Database, { kind, app, what = "", result, ms, 
 export async function tidy(db: D1Database) {
   const day = today();
   await db.batch([
-    db.prepare("INSERT OR REPLACE INTO days SELECT day, COUNT(*) FROM active WHERE day < ? GROUP BY day").bind(day),
-    db.prepare("DELETE FROM active WHERE day < ?").bind(day),
+    db.prepare("INSERT OR REPLACE INTO days SELECT day, COUNT(*) FROM used WHERE day < ? GROUP BY day").bind(day),
+    db.prepare("DELETE FROM used WHERE day < ?").bind(day),
     db.prepare("DELETE FROM events WHERE day < ?").bind(daysAgo(KEEP_DAYS)),
     db.prepare("DELETE FROM hours WHERE hour < ?").bind(daysAgo(KEEP_DAYS)),
     db.prepare("INSERT OR REPLACE INTO notes VALUES ('cleanup', ?, '')").bind(Math.floor(Date.now() / 1000)),
@@ -87,6 +98,8 @@ export type Stats = {
   results: Record<string, number>; // searches of the last 30 days
   signIns: Record<string, number>;
   connected: number;
+  most: number; // calls of the busiest student today
+  limited: number; // calls refused by the daily limit, last 30 days
   feedback: number;
   library: { documents: number; found: number };
   failures: number; // last 24 hours
@@ -94,7 +107,7 @@ export type Stats = {
   plan: Plan | null;
 };
 
-const GROUPS = ["days", "hours", "apps", "tools", "subjects", "documents", "results", "signIns"] as const;
+const GROUPS = ["days", "hours", "apps", "tools", "subjects", "documents", "results", "signIns", "limit"] as const;
 type Sums = Record<(typeof GROUPS)[number], Record<string, number>>;
 
 /** Adds up the counts from one day to another, the last one not included. */
@@ -110,12 +123,15 @@ async function addUp(db: D1Database, from: string, to: string): Promise<Sums> {
       add("signIns", e.result, e.n);
       continue;
     }
-    add("days", e.day, e.n);
-    add("apps", e.app, e.n);
-    add("tools", e.kind, e.n);
+    if (e.kind !== ALSO) {
+      add("days", e.day, e.n);
+      add("apps", e.app, e.n);
+      add("tools", e.kind, e.n);
+    }
+    if (e.result === "limit") add("limit", "calls", e.n);
     if (e.kind === "search_documents") add("results", e.result, e.n);
     if (e.title) add("documents", `${e.title} (${e.subject!.replace(/-/g, " ")})`, e.n);
-    const subject = e.subject ?? (e.kind === "get_document" ? "" : e.what); // a removed document has no subject any more
+    const subject = e.subject ?? (e.kind === "get_document" || e.kind === ALSO ? "" : e.what); // a removed document has no subject any more
     if (subject) add("subjects", subject, e.n);
   }
   for (const { hour, n } of hours.results as { hour: string; n: number }[]) add("hours", String(Number(hour)), n);
@@ -132,7 +148,10 @@ async function lastMonth(db: D1Database): Promise<Sums> {
     await db.prepare("INSERT OR REPLACE INTO notes VALUES ('past', ?, ?)").bind(Math.floor(Date.now() / 1000), JSON.stringify(past)).run();
   }
   const now = await addUp(db, day, daysAgo(-1));
-  for (const group of GROUPS) for (const [name, n] of Object.entries(now[group])) past!.sums[group][name] = (past!.sums[group][name] ?? 0) + n;
+  for (const group of GROUPS) {
+    const sums = (past!.sums[group] ??= {}); // missing in a row written by an older version
+    for (const [name, n] of Object.entries(now[group])) sums[name] = (sums[name] ?? 0) + n;
+  }
   return past!.sums;
 }
 
@@ -143,7 +162,7 @@ async function calculate(env: Env): Promise<Stats> {
   const [people, now, hours, connected, feedback, documents, found, cleanup, since] = (
     await db.batch<any>([
       db.prepare("SELECT day, students FROM days WHERE day >= ?").bind(daysAgo(29)),
-      db.prepare("SELECT COUNT(*) AS n FROM active WHERE day = ?").bind(day),
+      db.prepare("SELECT COUNT(*) AS n, MAX(n) AS most FROM used WHERE day = ?").bind(day),
       db.prepare("SELECT hour, n, failed, ms, slowest FROM hours WHERE hour >= ?").bind(daysAgo(1)),
       // The key of a connection is grant:<student>:<connection>.
       db.prepare("SELECT (SELECT COUNT(DISTINCT substr(key, 7, instr(substr(key, 7), ':') - 1)) FROM oauth_kv WHERE key >= 'grant:' AND key < 'grant;' AND (expires IS NULL OR expires > unixepoch())) AS n"),
@@ -174,6 +193,8 @@ async function calculate(env: Env): Promise<Stats> {
     results: sums.results,
     signIns: sums.signIns,
     connected: connected[0].n,
+    most: now[0].most ?? 0,
+    limited: sums.limit.calls ?? 0,
     feedback: feedback[0].n,
     library: { documents: documents[0].n, found: found[0].n },
     failures: sum(hours.filter((row) => row.hour > yesterday), "failed"),

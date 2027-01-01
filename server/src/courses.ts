@@ -78,17 +78,58 @@ export async function list(db: D1Database, filters: Filters, offset: number) {
   return lines.join("\n");
 }
 
-export async function get(db: D1Database, id: string, part: number) {
-  const [docs, pages] = await db.batch<unknown>([
-    db.prepare("SELECT * FROM documents WHERE id = ?").bind(id),
-    db.prepare("SELECT page, body FROM pages WHERE doc_id = ? AND part = ? ORDER BY id").bind(id, part),
-  ]);
-  const doc = docs.results[0] as Doc | undefined;
-  if (!doc) return null;
-  if (part > doc.parts) return `This document has only ${doc.parts} part(s).`;
+const MAX_ANSWER = 40_000; // characters, like PART in scripts/sync.py: AI apps cut longer answers
 
+/** "td-04-05-tests" gives td-04 and td-05, "exam-2024-2025" gives 2024-2025. */
+function numbers(id: string) {
+  const name = id.slice(id.lastIndexOf("/") + 1);
+  const sheets = [...name.matchAll(/\b(td|tp)((?:-\d\d)+)\b/g)].flatMap((m) => m[2].slice(1).split("-").map((n) => `${m[1]}-${n}`));
+  return [...sheets, ...(name.match(/\b\d{4}-\d{4}\b/g) ?? [])];
+}
+
+/** Said with a problem, so the AI does not search for its solution. */
+function solutions(doc: Doc, solved: string[]) {
+  const wanted = numbers(doc.id);
+  const found = solved.filter((id) => numbers(id).some((number) => wanted.includes(number)));
+  if (found.length) return `Problem statement only. Possible correction, to read with get_document: ${found.join(", ")}`;
+  return `Problem statement only: this file has no official solution${wanted.length ? ", and none is here, so there is no need to search for one" : ""}.`;
+}
+
+/** Reads up to three documents in one answer. "found" holds the ids that are in the text. */
+export async function read(db: D1Database, ids: string[], part: number) {
+  const results = await db.batch<unknown>(
+    ids.flatMap((id) => {
+      const folder = id.slice(0, id.lastIndexOf("/") + 1);
+      return [
+        db.prepare("SELECT * FROM documents WHERE id = ?").bind(id),
+        db.prepare("SELECT page, body FROM pages WHERE doc_id = ? AND part = ? ORDER BY id").bind(id, part),
+        db.prepare("SELECT id FROM documents WHERE id >= ? AND id < ? AND solved = 1").bind(folder, `${folder}~`),
+      ];
+    }),
+  );
+  const texts: string[] = [];
+  const found: string[] = [];
+  const notes: string[] = [];
+  let size = 0;
+  ids.forEach((id, i) => {
+    const [docs, pages, solved] = results.slice(i * 3, i * 3 + 3).map((result) => result.results);
+    const doc = docs[0] as Doc | undefined;
+    if (!doc) return notes.push(`No document has the id "${id}".`);
+    const text = show(doc, pages as Page[], part, (solved as { id: string }[]).map((row) => row.id));
+    if (found.length && size + text.length > MAX_ANSWER) return notes.push(`NOT INCLUDED, the answer would be too long. Call get_document again with "${id}".`);
+    size += text.length;
+    texts.push(text);
+    found.push(id);
+  });
+  return { text: [...notes, ...texts].join("\n\n---\n\n"), found };
+}
+
+type Page = { page: number; body: string };
+
+function show(doc: Doc, pages: Page[], part: number, solved: string[]) {
+  if (part > doc.parts) return `${doc.id} has only ${doc.parts} part(s).`;
   const header = [`# ${doc.title}`, `${doc.id} (${describe(doc)}, subject ${doc.subject}, year ${doc.year})`];
-  if (doc.solved === 0) header.push("Problem statement only: this file has no official solution.");
+  if (doc.solved === 0) header.push(solutions(doc, solved));
   if (doc.parts > 1) {
     header.push(
       part < doc.parts
@@ -96,7 +137,7 @@ export async function get(db: D1Database, id: string, part: number) {
         : `Part ${part} of ${doc.parts} (last).`,
     );
   }
-  const body = (pages.results as { page: number; body: string }[]).map((p) => `[page ${p.page}]\n${p.body}`);
+  const body = pages.map((p) => `[page ${p.page}]\n${p.body}`);
   return `${header.join("\n")}\n\n${body.join("\n\n")}`;
 }
 

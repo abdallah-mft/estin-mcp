@@ -8,8 +8,8 @@
  * - 2025-11-25 and earlier: the client calls "initialize" first; no session is needed here
  */
 import { env } from "cloudflare:workers";
-import { type Filters, NOTHING, get, list, search } from "./courses";
-import type { Result } from "./stats";
+import { type Filters, NOTHING, list, read, search } from "./courses";
+import { DAILY, type Result } from "./stats";
 
 const MODERN = "2026-07-28";
 const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -21,12 +21,26 @@ const FEEDBACK = `${(env as { PUBLIC_URL: string }).PUBLIC_URL}/feedback`;
 
 const INSTRUCTIONS = `Course material of ESTIN (Bejaia, Algeria): lectures, exercise sheets (td), labs (tp), past exams and corrections, as Markdown.
 - Covered now: 2CS (4th year), semester 1 only. The other years, 2CS semester 2 and the specialities (AI, cybersecurity, IoT) are not here yet: say so instead of guessing what those courses contain.
+- If it is not clear which subject, sheet, exam or year the student means, ask them one short question before you call a tool. If it is clear, do not ask.
+- Each student has a limited number of calls a day. Read what you need in one call (get_document takes up to 3 ids), and do not read again what is already in this conversation.
 - Look here before answering a question about an ESTIN course, and follow the professors' notation, method and exam style.
 - Most material is in French: search with French keywords. Answer in the student's language.
-- "unsolved" files hold only the problem. Look for a matching "correction" or "solved" file first. If there is none, solve it yourself and say that the solution is yours, not the professor's.
+- "unsolved" files hold only the problem. get_document names the possible correction: read it first. If there is none, solve it yourself and say that the solution is yours, not the professor's.
 - Say which document and page you used. The material can contain mistakes: point them out instead of repeating them. For a mistake or a missing document, give the student this link: ${FEEDBACK}`;
 
 // ---- tools ----
+
+/** With these in the tool description, the AI does not need a first call to learn them. test/e2e.test.mjs compares them with the database. */
+const SUBJECTS = {
+  "advanced-databases": "BDDA",
+  "cloud-computing": "CLD",
+  "data-analysis": "ANAD",
+  "data-science": "FDS",
+  "problem-complexity": "complexité",
+  "project-management": "conduite de projet",
+  "software-engineering": "GL",
+  "technical-english": "anglais",
+};
 
 type Property = {
   type: "string" | "integer" | "boolean";
@@ -45,7 +59,10 @@ type Tool = {
   description: string;
   properties: Record<string, Property>;
   required?: string[];
-  run: (db: D1Database, args: Args) => Promise<string>;
+  /** "what" is the document or subject, for the counts. Only names that exist. */
+  run: (db: D1Database, args: Args) => Promise<{ text: string; found?: string[] }>;
+  /** Keep the answer in memory for a while. Never for a search: questions are not kept. */
+  keep?: boolean;
 };
 
 /** Shown to the model as a failed tool call, so it can correct itself. */
@@ -54,7 +71,7 @@ class ToolError extends Error {}
 const filters: Record<string, Property> = {
   year: { type: "integer", minimum: 1, maximum: 5, description: "Year of study: 1 is 1CP, 2 is 2CP, 3 is 1CS, 4 is 2CS, 5 is 3CS" },
   semester: { type: "integer", minimum: 1, maximum: 2 },
-  subject: { type: "string", maxLength: 60, description: 'Subject as given by list_documents, for example "data-analysis"' },
+  subject: { type: "string", maxLength: 60, description: `One of: ${Object.entries(SUBJECTS).map(([name, short]) => `${name} (${short})`).join(", ")}` },
   type: { type: "string", enum: ["lecture", "td", "tp", "exam", "correction", "summary", "project", "syllabus"] },
   solved: { type: "boolean", description: "true: with solutions, false: problem only" },
   exam_year: { type: "string", pattern: "^\\d{4}-\\d{4}$", description: 'For exams, for example "2024-2025"' },
@@ -65,24 +82,29 @@ const TOOLS: Record<string, Tool> = {
   get_document: {
     title: "Read a course document",
     description:
-      "Returns the full text of a lecture, exercise sheet, lab, exam or correction as Markdown with LaTeX. Long documents come in parts: the answer says when another part exists.",
+      "Returns the full text of a lecture, exercise sheet, lab, exam or correction as Markdown with LaTeX. Long documents come in parts: the answer says when another part exists. To save calls, ask for a sheet, its correction and its lecture together.",
+    keep: true,
     properties: {
-      id: { type: "string", maxLength: 200, description: "Document id from list_documents or search_documents" },
+      id: { type: "string", maxLength: 400, description: "Document id from list_documents or search_documents, or up to 3 ids separated by commas" },
       part: { type: "integer", minimum: 1, maximum: 1000, default: 1 },
     },
     required: ["id"],
     run: async (db, args) => {
-      const found = await get(db, args.id as string, args.part as number);
-      if (!found) throw new ToolError(`No document has the id "${args.id}". Get ids from list_documents or search_documents.`);
-      return found;
+      const ids = [...new Set(String(args.id).split(",").map((id) => id.trim()).filter(Boolean))];
+      if (ids.length > 3) throw new ToolError("At most 3 documents in one call.");
+      if (ids.length > 1 && args.part !== 1) throw new ToolError('"part" works with one document at a time.');
+      const answer = await read(db, ids, args.part as number);
+      if (!answer.found.length) throw new ToolError(`No document has the id "${args.id}". Get ids from list_documents or search_documents.`);
+      return answer;
     },
   },
   list_documents: {
     title: "List course documents",
     description:
-      "Browse the course material. With no argument, returns the subjects and how many documents each has. With filters, returns the matching documents and their ids.",
+      "Lists the documents of a subject with their ids. Give the subject, and the type if you know it. With no argument, returns only how many documents each subject has.",
+    keep: true,
     properties: { ...filters, offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 } },
-    run: (db, args) => list(db, pick(args), args.offset as number),
+    run: async (db, args) => ({ text: await list(db, pick(args), args.offset as number) }),
   },
   search_documents: {
     title: "Search course material",
@@ -94,7 +116,7 @@ const TOOLS: Record<string, Tool> = {
       limit: { type: "integer", minimum: 1, maximum: 10, default: 5 },
     },
     required: ["query"],
-    run: (db, args) => search(db, args.query as string, pick(args), args.limit as number),
+    run: async (db, args) => ({ text: await search(db, args.query as string, pick(args), args.limit as number) }),
   },
 };
 
@@ -141,18 +163,41 @@ export function check(tool: Pick<Tool, "properties" | "required">, input: unknow
   return args;
 }
 
-/** What a tool call was about, for the counts in stats.ts. */
-export type Called = { kind: string; what: string; result: Result; ms: number };
+const LIMIT = `This student already used the ${DAILY} calls of today. Do not call these tools again today: they work again at midnight, Algeria time. Tell the student, and go on with what is already in this conversation.`;
 
-async function callTool(db: D1Database, name: string, input: unknown, report: (called: Called) => void) {
+/** What a tool call was about, for the counts in stats.ts. */
+export type Called = { kind: string; what: string[]; result: Result; ms: number };
+
+// Before an exam, many students read the same documents. Answers kept here cost no database reads.
+// A document changed with scripts/sync.py can show its old text for this long.
+const KEEP = 10 * 60_000;
+const kept = new Map<string, { at: number; answer: Awaited<ReturnType<Tool["run"]>> }>();
+
+async function run(db: D1Database, tool: Tool, name: string, args: Args) {
+  if (!tool.keep) return tool.run(db, args);
+  const key = JSON.stringify([name, args]);
+  const old = kept.get(key);
+  if (old && Date.now() - old.at < KEEP) return old.answer;
+  const answer = await tool.run(db, args);
+  kept.delete(key);
+  kept.set(key, { at: Date.now(), answer });
+  if (kept.size > 150) kept.delete(kept.keys().next().value!); // the oldest: at most about 12 MB in total
+  return answer;
+}
+
+async function callTool(db: D1Database, name: string, input: unknown, report: (called: Called) => void, over: Promise<boolean>) {
   const tool = TOOLS[name];
   const start = Date.now();
-  const done = (result: Result, what = "") => report({ kind: name, what, result, ms: Date.now() - start });
+  const done = (result: Result, what: string[] = []) => report({ kind: name, what, result, ms: Date.now() - start });
   try {
     const args = check(tool, input);
-    const text = await tool.run(db, args);
+    const [{ text, found }, stop] = await Promise.all([run(db, tool, name, args), over]);
+    if (stop) {
+      done("limit");
+      return { content: [{ type: "text", text: LIMIT }], isError: true };
+    }
     // The document or subject is named only when it was found, so nothing typed by a client is kept.
-    if (Object.values(NOTHING).includes(text)) done("empty"); else done("ok", String(args.id ?? args.subject ?? ""));
+    if (Object.values(NOTHING).includes(text)) done("empty"); else done("ok", found ?? (args.subject ? [String(args.subject)] : []));
     return { content: [{ type: "text", text }] };
   } catch (error) {
     done(error instanceof ToolError ? "mistake" : "failed");
@@ -180,7 +225,8 @@ function decodeHeader(value: string | null) {
   }
 }
 
-export async function handle(request: Request, db: D1Database, report: (called: Called) => void): Promise<Response> {
+/** "over" tells if the student already used all the calls of the day. */
+export async function handle(request: Request, db: D1Database, report: (called: Called) => void, over: Promise<boolean>): Promise<Response> {
   if (request.method !== "POST") {
     return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
   }
@@ -252,7 +298,7 @@ export async function handle(request: Request, db: D1Database, report: (called: 
 
   if (method === "tools/call") {
     if (typeof params.name !== "string" || !Object.hasOwn(TOOLS, params.name)) return failure(id, modern ? 400 : 200, -32602, "Unknown tool");
-    return success(await callTool(db, params.name, params.arguments, report));
+    return success(await callTool(db, params.name, params.arguments, report, over));
   }
   if (method === "tools/list") return success({ tools: TOOL_LIST }, true);
   if (method === "server/discover") {

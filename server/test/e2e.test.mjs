@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 // Runs the real Worker locally with a stand-in for Google, and connects with the official MCP client.
 // Needs the local database: npx wrangler d1 migrations apply DB --local, then python ../scripts/sync.py --local
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
@@ -29,7 +29,7 @@ const google = createServer(async (request, response) => {
 let worker;
 before(async () => {
   google.listen(GOOGLE_PORT);
-  const vars = { PUBLIC_URL: BASE, OTHER_URL: OTHER, TEST_GOOGLE_URL: GOOGLE, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", STATS_KEY: "test-key" };
+  const vars = { PUBLIC_URL: BASE, OTHER_URL: OTHER, TEST_GOOGLE_URL: GOOGLE, GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", STATS_KEY: "test-key", STATS_WAIT: "400" };
   worker = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", PORT, "--show-interactive-dev-session=false",
     ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = "";
@@ -194,6 +194,55 @@ test("documents, search and bad input", async () => {
   await client.close();
 });
 
+let reader; // one connection for two tests: app registrations are limited too
+
+test("several documents in one call, and the correction of a problem", async () => {
+  account = { ...student, email: "reader.student@estin.dz" };
+  const auth = (reader = await connectApp());
+  account = student;
+  const client = await open(auth.saved.access_token);
+  const { tools } = await client.listTools();
+  const described = [...tools.find((t) => t.name === "list_documents").inputSchema.properties.subject.description.matchAll(/([a-z-]+) \(/g)].map((m) => m[1]);
+  const real = (await sql("SELECT DISTINCT subject FROM documents ORDER BY subject")).map((row) => row.subject);
+  assert.deepEqual(described.sort(), real, "update SUBJECTS in src/mcp.ts");
+
+  const [td3, suite, lecture] = ["td-03-references", "td-03-suite-references", "lecture-chapitre-02-modele-relationnel-objet-references"].map((name) => `year4/advanced-databases/${name}`);
+  const three = await call(client, "get_document", { id: `${td3}, ${suite},${lecture}` });
+  for (const id of [td3, suite, lecture]) assert.ok(three.text.includes(`\n${id} (`) || three.text.includes(`Call get_document again with "${id}"`), id);
+  assert.match(three.text, /no need to search for one/);
+  const mixed = await call(client, "get_document", { id: `${td3},zz-nothing` });
+  assert.ok(!mixed.error && mixed.text.includes('No document has the id "zz-nothing"') && mixed.text.includes(`\n${td3} (`));
+  assert.match((await call(client, "get_document", { id: "year4/data-analysis/td-04-05-intervalles-tests-unsolved" })).text, /Possible correction.*correction-td-04-\S+, \S+correction-td-05-/);
+  const long = (await sql("SELECT id FROM documents WHERE parts > 1 ORDER BY id LIMIT 2")).map((row) => row.id);
+  const cut = await call(client, "get_document", { id: long.join(",") });
+  assert.ok(cut.text.includes(`NOT INCLUDED`) && cut.text.includes(`again with "${long[1]}"`) && cut.text.length < 45_000);
+  assert.ok((await call(client, "get_document", { id: "a,b,c,d" })).error);
+  assert.ok((await call(client, "get_document", { id: `${td3},${suite}`, part: 2 })).error);
+});
+
+test("a student has a daily limit, the others are not affected", async () => {
+  const email = "limit.student@estin.dz";
+  const day = new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
+  const who = createHash("sha256").update(`${day} ${email}`).digest("base64url").slice(0, 16);
+  await sql(`DELETE FROM used WHERE who = '${who}'`); // from an earlier run
+  account = { ...student, email };
+  const auth = await connectApp();
+  account = student;
+  const client = await open(auth.saved.access_token);
+  assert.match((await call(client, "list_documents")).text, /Subjects available/);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  assert.deepEqual(await sql(`SELECT n FROM used WHERE who = '${who}'`), [{ n: 1 }]);
+  await sql(`UPDATE used SET n = 200 WHERE who = '${who}'`);
+  const stopped = await call(client, "list_documents");
+  assert.ok(stopped.error);
+  assert.match(stopped.text, /midnight, Algeria time/);
+  assert.equal((await client.listTools()).tools.length, 3); // the app stays connected
+  const other = await open(reader.saved.access_token);
+  assert.match((await call(other, "list_documents")).text, /Subjects available/);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  assert.deepEqual(await sql(`SELECT n FROM used WHERE who = '${who}'`), [{ n: 200 }]); // refused calls do not count
+});
+
 test("protocol errors", async () => {
   const token = (await connectApp()).saved.access_token;
   const M = "io.modelcontextprotocol/";
@@ -329,7 +378,7 @@ test("diagnostics count without keeping who or what was asked", async () => {
   for (const path of ["/stats/", "/stats/wrong", "/stats/test-key/x"]) assert.equal((await fetch(BASE + path)).status, 404);
   const number = (html, label) => Number(html.match(new RegExp(`${label}<b>([\\d,]+)`))[1].replace(",", ""));
   const reset = () => sql("DELETE FROM notes WHERE key = 'page'");
-  await new Promise((resolve) => setTimeout(resolve, 4500)); // counts of the tests before
+  await new Promise((resolve) => setTimeout(resolve, 1200)); // counts of the tests before
   await reset();
   const before = await page();
   assert.equal(before.status, 200);
@@ -344,12 +393,12 @@ test("diagnostics count without keeping who or what was asked", async () => {
   await call(client, "list_documents", { subject: "data-analysis" });
   await call(client, "get_document", { id: "zz-no-such-document" });
   assert.match(await (await page()).text(), new RegExp(`Requests today<b>${old.toLocaleString("en-US")}<`)); // kept for five minutes
-  await new Promise((resolve) => setTimeout(resolve, 4500));
+  await new Promise((resolve) => setTimeout(resolve, 1200));
   await reset();
   const html = await (await page()).text();
   assert.equal(number(html, "Requests today"), old + 4);
   assert.match(html, /Data analysis/);
-  const stored = JSON.stringify(await Promise.all(["events", "hours", "active", "days", "notes"].map((table) => sql(`SELECT * FROM ${table}`))));
+  const stored = JSON.stringify(await Promise.all(["events", "hours", "used", "days", "notes"].map((table) => sql(`SELECT * FROM ${table}`))));
   for (const secret of ["zz", "@estin.dz", "stats.student"]) assert.ok(!stored.includes(secret) && !html.replace("an @estin.dz account", "").includes(secret), secret);
 });
 

@@ -9,7 +9,7 @@ import { Refused, WrongAccount, random, sha256, signInUrl, verifiedEmail } from 
 import { d1kv, deleteExpired } from "./kv";
 import { type Called, handle } from "./mcp";
 import * as pages from "./pages";
-import { appName, count, tidy } from "./stats";
+import { DAILY, appName, count, tidy, today, who } from "./stats";
 import { statsPage } from "./stats-page";
 
 const TOKEN_DAYS = 180;
@@ -34,14 +34,19 @@ const api = {
     if (!(await env.USER_LIMIT.limit({ key: email })).success) {
       return Response.json({ error: "Too many requests. Wait a minute." }, { status: 429, headers: { "Retry-After": "60" } });
     }
-    // The block list is checked on every request, so blocking a student takes effect at once. It is read
-    // together with the answer to save a trip to the database, and a blocked student never gets that answer.
+    // The block list is checked on every request, so blocking a student takes effect at once. It is read, with
+    // the calls of today, while the answer is prepared. A blocked student never gets that answer.
+    const day = today();
+    const access = env.DB.prepare("SELECT EXISTS (SELECT 1 FROM blocked WHERE email = ?) AS blocked, (SELECT n FROM used WHERE day = ? AND who = ?) AS used")
+      .bind(email, day, await who(email, day))
+      .first<{ blocked: number; used: number | null }>();
+    const over = access.then((found) => (found?.used ?? 0) >= DAILY, () => false);
     let called: Called | undefined;
-    const [blocked, answer] = await Promise.all([isBlocked(env.DB, email), handle(request, env.DB, (call) => (called = call))]);
-    if (blocked) return Response.json({ error: "This account was blocked." }, { status: 403 });
+    const [found, answer] = await Promise.all([access, handle(request, env.DB, (call) => (called = call), over)]);
+    if (found?.blocked) return Response.json({ error: "This account was blocked." }, { status: 403 });
     if (called) {
       const agent = appName(request.headers.get("User-Agent") ?? "");
-      ctx.waitUntil(count(env.DB, { ...called, app: agent === "Other" ? (app ?? agent) : agent, email }));
+      ctx.waitUntil(count(env, { ...called, app: agent === "Other" ? (app ?? agent) : agent, email }));
     }
     return answer;
   },
@@ -68,7 +73,7 @@ async function authorize(request: Request, env: Env) {
 
 /** The school account that signed in. Counts it, and the accounts that are not from the school. */
 async function signedIn(env: Env, ctx: ExecutionContext, app: string, code: string, verifier: string) {
-  const counted = (result: "ok" | "refused") => ctx.waitUntil(count(env.DB, { kind: "sign-in", app, result }));
+  const counted = (result: "ok" | "refused") => ctx.waitUntil(count(env, { kind: "sign-in", app, result }));
   try {
     const email = await verifiedEmail(env, code, verifier);
     counted("ok");

@@ -19,6 +19,8 @@ export interface Env {
   CF_ACCOUNT_ID?: string;
   DATABASE_ID: string;
   VERSION: WorkerVersionMetadata;
+  /** Only in tests: ms before counts are written. */
+  STATS_WAIT?: string;
   /** Set only in local tests, to replace Google with a stand-in. */
   TEST_GOOGLE_URL?: string;
   OAUTH_PROVIDER: OAuthHelpers;

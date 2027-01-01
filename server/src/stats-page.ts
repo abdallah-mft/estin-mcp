@@ -1,6 +1,6 @@
 import type { Env } from "./env";
 import { escape, message, page } from "./pages";
-import { type Stats, stats } from "./stats";
+import { DAILY, type Stats, stats } from "./stats";
 
 // Written by hand: toLocaleString costs several ms of processor time here, and the free plan allows 10.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -92,12 +92,12 @@ export async function statsPage(env: Env) {
 <section class="state"><h2>${sign(good)}${good ? "Everything works" : "Something needs attention"}</h2><ul>${state.map(([name, ok, text]) => `<li><b>${sign(ok)}${name}</b>${text}</li>`).join("")}</ul></section>
 <div class="tiles">${tile("Students today", number(s.days[29].students), `${number(s.connected)} connected in total`)}${tile("Requests today", number(s.today.n), `${number(month)} in 30 days`)}${tile("Average answer", s.today.n ? `${number(s.today.ms / s.today.n)} ms` : "-", s.today.n ? `slowest today: ${number(s.today.slowest)} ms` : "no request yet today")}${tile("Found nothing", searches ? `${number((100 * (s.results.empty ?? 0)) / searches)}%` : "-", `of ${plural(searches, "search").replace("searchs", "searches")} in 30 days`)}</div>
 <section><h2>Requests a day</h2>${columns(s.days.map((d) => ({ n: d.n, tip: `${date(d.day)}: ${plural(d.n, "request")}` })), days)}
-<p class="note">A request is one search, list or read by an AI. One question often needs two or three.${s.since ? ` Counting started on ${date(s.since)}.` : ""}</p></section>
+<p class="note">A request is one search, list or read by an AI. One question often needs two or three. Each student can make ${DAILY} a day, and the busiest one made ${number(s.most ?? 0)} today.${s.since ? ` Counting started on ${date(s.since)}.` : ""}</p></section>
 <div class="pair"><section><h2>Students a day</h2>${columns(s.days.map((d) => ({ n: d.students, tip: `${date(d.day)}: ${plural(d.students, "student")}` })), days)}</section>
 <section><h2>When they study</h2>${columns(s.byHour.map((n, hour) => ({ n, tip: `${hour}:00 to ${hour + 1}:00: ${plural(n, "request")}` })), ["0:00", "6:00", "12:00", "18:00", "24:00"])}</section></div>
 <div class="pair"><section><h2>Apps</h2>${rows(s.apps)}</section><section><h2>Modules</h2>${rows(s.subjects.map(({ name, n }) => ({ name: label(name), n })))}</section></div>
 <div class="pair"><section><h2>Most opened documents</h2>${rows(s.documents)}</section><section><h2>What the AI does</h2>${rows(s.tools.map(({ name, n }) => ({ name: TOOLS[name] ?? name, n })))}
-<h2 style="margin-top:1.6rem">Last 30 days</h2><ul class="rows"><li><span>Sign-ins</span><b>${number(s.signIns.ok ?? 0)}</b></li><li><span>Refused, not an @estin.dz account</span><b>${number(s.signIns.refused ?? 0)}</b></li><li><span>Feedback messages</span><b>${number(s.feedback)}</b></li></ul></section></div>
+<h2 style="margin-top:1.6rem">Last 30 days</h2><ul class="rows"><li><span>Sign-ins</span><b>${number(s.signIns.ok ?? 0)}</b></li><li><span>Refused, not an @estin.dz account</span><b>${number(s.signIns.refused ?? 0)}</b></li><li><span>Calls stopped by the daily limit</span><b>${number(s.limited ?? 0)}</b></li><li><span>Feedback messages</span><b>${number(s.feedback)}</b></li></ul></section></div>
 ${s.plan ? `<section><h2>Free plan today</h2><p class="key"><span>This server</span><span>Other websites of the account</span></p><ul class="rows">${meter("Requests", s.plan.requests, 1e5)}${meter("Database rows read", s.plan.reads, 5e6)}${meter("Database rows written", s.plan.writes, 1e5)}</ul>
 <p class="note">Resets at 1:00. Processor time: 99 in 100 requests need less than ${s.plan.cpu.toFixed(1)} ms, and the plan allows 10. Server errors today: ${number(s.plan.errors)}.</p></section>` : ""}
 <details><summary>The days as a table</summary><table><thead><tr><th>Day</th><th>Requests</th><th>Students</th></tr></thead><tbody>${[...s.days].reverse().map((d) => `<tr><td>${date(d.day)}</td><td>${number(d.n)}</td><td>${number(d.students)}</td></tr>`).join("")}</tbody></table></details>`;
