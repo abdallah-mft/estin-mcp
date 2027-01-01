@@ -113,13 +113,18 @@ export async function search(db: D1Database, query: string, filters: Filters, li
   const words = terms(query);
   if (!words.length) return "The query has no searchable word.";
   const { sql, values } = where(filters);
+  // The best pages are chosen inside the index, and only those are joined. Joining first read about
+  // 4,300 rows for a broad search instead of 150, and the free plan allows 5 million a day.
+  // The "+" keeps the index in charge: without it, SQLite could run the search once per page.
+  const inside = sql && ` AND +rowid IN (SELECT p.id FROM pages p JOIN documents d ON d.id = p.doc_id WHERE 1${sql})`;
   const run = async (match: string) =>
     (
       await db
         .prepare(
-          `SELECT d.*, p.page, p.part, snippet(pages_fts, 1, '**', '**', ' ... ', 50) AS snippet
-           FROM pages_fts JOIN pages p ON p.id = pages_fts.rowid JOIN documents d ON d.id = p.doc_id
-           WHERE pages_fts MATCH ?${sql} ORDER BY bm25(pages_fts, 3.0, 1.0) LIMIT ?`,
+          `SELECT d.*, p.page, p.part, f.snippet
+           FROM (SELECT rowid, rank, snippet(pages_fts, 1, '**', '**', ' ... ', 50) AS snippet FROM pages_fts
+                 WHERE pages_fts MATCH ? AND rank MATCH 'bm25(3.0, 1.0)'${inside} ORDER BY rank LIMIT ?) f
+           JOIN pages p ON p.id = f.rowid JOIN documents d ON d.id = p.doc_id ORDER BY f.rank`,
         )
         .bind(match, ...values, limit * 10) // extra rows, because pages of one document are limited below
         .all<Hit>()

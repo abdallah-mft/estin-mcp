@@ -2,7 +2,7 @@
 // On a touch screen, each tap opens the pattern wider, and the tap after the last one closes it.
 const hero = document.querySelector(".hero");
 const title = hero.querySelector("h1");
-const layers = [...hero.querySelectorAll(".weave")];
+let layers = []; // the pattern of each word, added at the first touch: it is a third of the page
 const RADIUS = 125; // px, for a size of 1
 const SOLID = 0.55; // part of the radius that is fully open
 const TAPS = [0.22, 0.4, 1]; // part of the title that is open after each tap
@@ -12,6 +12,13 @@ let head = null; // the opening itself: { x, y, size }
 let trail = [];
 let taps = 0;
 let last = 0; // time of the last frame, or 0 when nothing moves
+
+function addPattern() {
+  const [cuts, ...patterns] = document.getElementById("weave").content.cloneNode(true).children;
+  hero.append(cuts);
+  title.querySelectorAll(".word").forEach((word, i) => word.append(patterns[i]));
+  layers = patterns;
+}
 
 function frame(now) {
   const passed = Math.min(now - last, 50);
@@ -53,6 +60,7 @@ function frame(now) {
 function go(to) {
   target = to;
   if (to) head ??= { x: to.x, y: to.y, size: 0 };
+  if (!layers.length) addPattern();
   if (!last && head) {
     last = performance.now();
     requestAnimationFrame(frame);

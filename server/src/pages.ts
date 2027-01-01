@@ -5,7 +5,7 @@ export const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#
 
 // The pages of the sign-in. The website itself is in public/, and shares these colors.
 const STYLE = `
-@font-face{font-family:"Darker Grotesque";src:url(/fonts/DarkerGrotesque.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Darker Grotesque";src:url(/fonts/DarkerGrotesque-600-900.woff2) format("woff2");font-weight:600 900;font-display:swap}
 :root{color-scheme:light;--night:#ffffff;--coat:#f6f2eb;--line:#aeb8bf;--text:#0f1b31;--blue:#1c4a9e;--brick:#e6866f;--brick-hover:#d66f57;--ink:#0b1424}
 :root[data-theme=black]{color-scheme:dark;--night:#080d17;--coat:#121b2c;--line:#48597a;--text:#f3ece2;--blue:#82a8ea;--brick-hover:#f3ece2}
 *{box-sizing:border-box}
@@ -28,6 +28,10 @@ export function page(title: string, body: string, options: { status?: number; he
   // Not "no-referrer": browsers would then send "Origin: null" with our own forms, which are refused.
   headers.set("Referrer-Policy", "same-origin");
   headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Strict-Transport-Security", "max-age=31536000");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  // No Cross-Origin-Opener-Policy: apps open the sign-in in a window and wait for it to answer.
   // No form-action: browsers apply it to redirects too, and the sign-in ends at the student's app.
   headers.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");

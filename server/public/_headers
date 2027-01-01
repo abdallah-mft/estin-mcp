@@ -1,6 +1,15 @@
 /*
-  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-lXj0Nox/UoD9YHTK8+tCZzrPMFng3U1qvPpc6//tK+4='; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'sha256-7HQfN92wjZdTRsr9CA2ewO2ZYKSv9xAHNQpKz5snGH4='; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  ! Access-Control-Allow-Origin
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+/demo.mp3
+  Cache-Control: public, max-age=604800

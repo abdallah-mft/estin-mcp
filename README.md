@@ -35,6 +35,7 @@ A Cloudflare Worker (free plan) with one D1 database, in `server/`.
 | `src/pages.ts` | Sign-in, token, disconnect and feedback pages |
 | `relay/` | Main address: a relay on Cloudflare Pages that passes requests to the Worker |
 | `site/build.py` | Builds the website in `public/` (`npm run site`) |
+| `site/style.css`, `site/scripts/`, `site/headers.txt` | Styles, scripts and security headers of the website. Edit these, not the built copies in `public/` |
 | `site/logos/` | Logos of the apps on the website |
 
 ```sh

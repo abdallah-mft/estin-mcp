@@ -1,11 +1,13 @@
 /* The colors of the school building: blue glass, brick-red edges for what can be clicked, cream walls, silver lines. The sign-in pages (src/pages.ts) use the same colors. */
-@font-face { font-family:"Darker Grotesque"; src:url(fonts/DarkerGrotesque.woff2) format("woff2"); font-weight:300 900; font-display:swap; }
-@font-face { font-family:"JetBrains Mono"; src:url(fonts/JetBrainsMono.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
+@font-face { font-family:"Darker Grotesque"; src:url(/fonts/DarkerGrotesque-600-900.woff2) format("woff2"); font-weight:600 900; font-display:swap; }
+@font-face { font-family:"JetBrains Mono"; src:url(/fonts/JetBrainsMono-ascii.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
 :root { color-scheme:light; --night:#FFFFFF; --coat:#F6F2EB; --raise:#EAE4DA; --raise-more:#DDD5C8; --line:#AEB8BF; --quiet:#687484; --silver:#4C596B; --text:#0F1B31; --blue:#1C4A9E; --brick:#E6866F; --brick-hover:#D66F57; --warm:#C2523B; --sheet:#FFFFFF; --sheet-back:#EAE4DA; --ink:#0B1424; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; --corner:3px 8px 3px 8px; --big-corner:5px 14px 5px 14px; }
 :root[data-theme=black] { color-scheme:dark; --night:#080D17; --coat:#121B2C; --raise:#1D2A42; --raise-more:#2A3B5B; --line:#48597A; --quiet:#7586A5; --silver:#B4BDCB; --text:#F3ECE2; --blue:#82A8EA; --brick-hover:#F3ECE2; --warm:#E6866F; --sheet:#F3ECE2; --sheet-back:#C9C6C1; }
 *,*::before,*::after { box-sizing:border-box; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--night); color:var(--text); font:600 1.35rem/1.25 "Darker Grotesque",system-ui,sans-serif; text-align:center; }
+/* Small signs behind the page. They fade behind the column of text, so it stays easy to read. */
+body { position:relative; } body::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:var(--blue); opacity:.35; --fade:linear-gradient(90deg,#000 calc(50% - 620px),rgb(0 0 0/.3) calc(50% - 500px) calc(50% + 500px),#000 calc(50% + 620px)); -webkit-mask:var(--fade),url(signs.svg) center top; -webkit-mask-composite:source-in; mask:var(--fade),url(signs.svg) center top; mask-composite:intersect; }
 h1,h2,h3,p,ol,ul,dl,dd,pre { margin:0; padding:0; }
 ul { list-style:none; } p { text-wrap:pretty; }
 h2 { font-size:clamp(2rem,1.7rem + 1vw,2.4rem); line-height:1.05; font-weight:900; text-wrap:balance; }

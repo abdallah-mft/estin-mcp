@@ -2,12 +2,15 @@
 
 Run it after adding documents: the page counts them from data/index.json.
 """
+import base64
+import hashlib
 import json
 import re
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 OUT = ROOT / "server" / "public"
 URL = "https://estin-mcp.pages.dev/mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
@@ -246,6 +249,9 @@ def cuts() -> str:
     return "".join(f'<clipPath id="cut-{name}"><path clip-rule="evenodd" d="M{points.replace(" ", "L")}Z{hole}"/></clipPath>' for name, (_, points, hole) in LETTERS.items())
 
 
+PATTERNS: list[str] = []  # one per word, kept apart because title.js adds them only when they are needed
+
+
 def word(text: str) -> str:
     paths, width = letters(text)
     svg = f'viewBox="0 0 {width} 120" fill-rule="evenodd" aria-hidden="true"'
@@ -264,7 +270,58 @@ def word(text: str) -> str:
                 shapes += f'<path class="{name}" d="{d}"/>' if isinstance(d, str) else f'<path class="{name}" stroke-width="{d[1]}" d="{d[0]}"/>'
         belt += f'<g transform="translate({x})" clip-path="url(#cut-{letter})">{shapes}</g>'
         x += wide + 11
-    return f'<span class="word"><svg {svg}>{paths}</svg><svg class="weave" {svg}>{belt}</svg></span>'
+    PATTERNS.append(f'<svg class="weave" {svg}>{belt}</svg>')
+    return f'<span class="word"><svg {svg}>{paths}</svg></span>'
+
+
+# ---- the small signs behind the page ----
+# Each sign is about 2 * r wide, centered on (x, y), and returns its filled shapes and its lines.
+def sign_eye(x, y, r):
+    return lozenge(x, y, r * .3), lozenge(x, y, r) + lozenge(x, y, r * .62)
+
+
+def sign_branch(x, y, r):
+    return lozenge(x, y - r * .95, r * .16), open_line((x, y - r * .7), (x, y + r)) + "".join(open_line((x - r * .55, y + k * r - r * .42), (x, y + k * r), (x + r * .55, y + k * r - r * .42)) for k in (-.2, .15, .5, .85))
+
+
+def sign_waves(x, y, r):
+    return "", "".join(open_line(*((x - r * 1.25 + k * r * .5, y + d + (-r * .28 if k % 2 else r * .28)) for k in range(6))) for d in (-r * .5, 0, r * .5))
+
+
+def sign_cross(x, y, r):
+    return "".join(lozenge(x + a * r * .72, y + b * r * .72, r * .15) for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0))), open_line((x - r * .7, y - r * .7), (x + r * .7, y + r * .7)) + open_line((x + r * .7, y - r * .7), (x - r * .7, y + r * .7))
+
+
+def sign_glass(x, y, r):
+    return triangle(x, y - r * .72, r * .34, r * .42) + triangle(x, y + r * .72, r * .34, -r * .42), poly((x - r * .8, y - r), (x + r * .8, y - r), (x - r * .8, y + r), (x + r * .8, y + r))
+
+
+def sign_comb(x, y, r):
+    return "", open_line((x - r, y), (x + r, y)) + "".join(open_line((x + k * r * .4, y - r * .6), (x + k * r * .4, y + r * .6)) for k in range(-2, 3))
+
+
+def sign_fringed(x, y, r):
+    return lozenge(x, y, r * .24), lozenge(x, y, r * .66) + "".join(open_line((x + a * t * r, y + b * (.66 - t) * r), (x + a * (t + .24) * r, y + b * (.9 - t) * r)) for t in (.1, .33, .56) for a in (1, -1) for b in (1, -1))
+
+
+def sign_roof(x, y, r):
+    return lozenge(x, y - r * .85, r * .14), "".join(open_line((x - r * .8, y + d + r * .45), (x, y + d - r * .25), (x + r * .8, y + d + r * .45)) for d in (-r * .25, r * .12, r * .49))
+
+
+def sign_steps(x, y, r):
+    side = [(3, 0), (3, 1), (2, 1), (2, 2), (1, 2), (1, 3)]
+    outline = side + [(-a, b) for a, b in reversed(side)] + [(-a, -b) for a, b in side] + [(a, -b) for a, b in reversed(side)]
+    return lozenge(x, y, r * .22), poly(*((x + a * r / 3, y + b * r / 3) for a, b in outline))
+
+
+def signs() -> str:
+    """A tile of scattered signs for the background, as a CSS url()."""
+    spots = ((sign_eye, 65, 65), (sign_waves, 238, 88), (sign_branch, 410, 60), (sign_cross, 150, 205), (sign_steps, 330, 222), (sign_comb, 476, 196),
+             (sign_glass, 60, 345), (sign_fringed, 236, 352), (sign_roof, 408, 372), (sign_waves, 140, 470), (sign_eye, 322, 486), (sign_cross, 480, 490))
+    fills, lines = zip(*(sign(x, y, 21) for sign, x, y in spots))
+    tile = ("<svg xmlns='http://www.w3.org/2000/svg' width='520' height='520'>"
+            f"<path fill-rule='evenodd' d='{''.join(fills)}'/><path fill='none' stroke='#000' stroke-width='2.2' d='{''.join(lines)}'/></svg>")
+    return 'url("data:image/svg+xml,' + tile.replace("#", "%23").replace("<", "%3C").replace(">", "%3E") + '")'
 
 
 # ---- icons, on a 24 px grid ----
@@ -434,10 +491,29 @@ DEMO = f"""<ol class="plain">{PLAIN}</ol>
       <p class="fine">Demo with sample answers.</p>
     </div>"""
 
+def assets() -> tuple[str, str, str]:
+    """Writes the scripts and the headers. Returns the styles and the theme script, which go inside the page, and the name of the script file."""
+    read = lambda path: (HERE / path).read_text(encoding="utf-8")
+    style = re.sub(r"/\*.*?\*/", "", read("style.css"), flags=re.S).strip().replace("url(signs.svg)", signs())
+    theme = read("scripts/theme.js").strip()
+    (OUT / "theme.js").write_text(theme + "\n", encoding="utf-8", newline="\n")  # for the sign-in pages
+    script = '"use strict";\n' + "".join(f"(() => {{\n{read(f'scripts/{name}.js')}}})();\n" for name in ("title", "copy", "demo", "feedback", "building"))
+    # The name changes with the content, so browsers can keep the file for a year.
+    name = f"site.{hashlib.sha256(script.encode()).hexdigest()[:10]}.js"
+    for old in (OUT / "assets").glob("site.*.js"):
+        old.unlink()
+    (OUT / "assets" / name).write_text(script, encoding="utf-8", newline="\n")
+    allow = lambda text: f"'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'"
+    (OUT / "_headers").write_text(read("headers.txt").format(script=allow(theme), style=allow(style)), encoding="utf-8", newline="\n")
+    return style, theme, name
+
+
 def head(title: str, description: str) -> str:
+    style, theme, script = assets()
     return (f'<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
             f'<meta name="description" content="{description}"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">'
-            '<meta name="theme-color" content="#FFFFFF"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head>\n')
+            '<meta name="theme-color" content="#FFFFFF"><link rel="icon" href="/icon.svg"><link rel="preload" href="/fonts/DarkerGrotesque-600-900.woff2" as="font" type="font/woff2" crossorigin>'
+            f'<style>{style}</style><script>{theme}</script><script src="/assets/{script}" defer></script></head>\n')
 
 
 def main():
@@ -447,7 +523,7 @@ def main():
                                   f'<g fill="#F6F2EB" transform="translate(50 36)">{mark}</g></svg>', encoding="utf-8", newline="\n")
     page = head("ESTIN materials, inside your AI", "Connect Claude, ChatGPT or your coding agent to ESTIN lectures, TDs, TPs, past exams and corrections.") + f"""<body>
 <header class="hero wrap">
-  <svg class="defs" aria-hidden="true">{cuts()}<clipPath id="frame"><path d="M1 3 239 0 240 166 0 168Z"/></clipPath></svg>
+  <svg class="defs" aria-hidden="true"><clipPath id="frame"><path d="M1 3 239 0 240 166 0 168Z"/></clipPath></svg>
   <button class="theme" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>Black</span></button>
   <h1><span class="sr">ESTIN materials, inside your AI</span><span class="words first">{word("ESTIN")}{word("MATERIALS")}</span><span class="words">{word("INSIDE")}{word("YOUR AI")}</span></h1>
   <p class="lead">Your AI can read our lectures, TDs, TPs and past exams, and answer the way our professors teach.</p>
@@ -485,7 +561,7 @@ def main():
 </form></details></section>
 </main>
 <footer class="wrap"><a href="{PORTFOLIO}">{icon("portfolio")}Portfolio</a><a href="{ELEARN}">{icon("fetch")}elearn-mcp</a><a href="#feedback">{icon("tell")}Feedback</a><a href="/token">{icon("key")}Access token</a><a href="/disconnect">{icon("leave")}Disconnect</a></footer>
-<script src="/title.js" defer></script><script src="/copy.js" defer></script><script src="/demo.js" defer></script><script src="/feedback.js" defer></script><script type="module" src="/building.js"></script>
+<template id="weave"><svg class="defs" aria-hidden="true">{cuts()}</svg>{"".join(PATTERNS)}</template>
 </body></html>
 """
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
