@@ -287,7 +287,7 @@ def pane(name: str, seed: int) -> str:
     glass = "".join(f'<path class="g{"2" if tone == 0 else "3" if tone == 1 else "1"}" style="--i:{column + row}" d="{box(40 * column + 1.5, 42 * row + 1.5, 37, 39)}"/>'
                     for row in range(4) for column in range(6) for tone in ((3 * column + 5 * row + column * row + 2 * seed) % 5,))
     return (f'<svg class="window" viewBox="-9 0 258 188" aria-hidden="true"><g clip-path="url(#frame)"><path class="frame" d="M0 0H240V168H0Z"/>{glass}</g>'
-            f'<path class="ledge" d="M-8 171 248 169 249 183-9 185Z"/><g transform="translate(74 38) scale(3.830)"><path class="sign {name}" fill-rule="evenodd" d="{ICONS[name]}"/></g></svg>')
+            f'<path class="ledge" d="M-8 172 248 170.500 249 179.500-9 181Z"/><g transform="translate(74 38) scale(3.830)"><path class="sign {name}" fill-rule="evenodd" d="{ICONS[name]}"/></g></svg>')
 
 
 def logo(name: str) -> str:
