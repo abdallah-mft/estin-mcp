@@ -2,10 +2,12 @@ import type { Env } from "./env";
 import { escape, message, page } from "./pages";
 import { type Stats, stats } from "./stats";
 
-const number = (n: number) => Math.round(n).toLocaleString("en-US");
+// Written by hand: toLocaleString costs several ms of processor time here, and the free plan allows 10.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const number = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
 const plural = (n: number, word: string) => `${number(n)} ${word}${n === 1 ? "" : "s"}`;
 const label = (name: string) => name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const date = (day: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 const TOOLS: Record<string, string> = { search_documents: "Search", get_document: "Read a document", list_documents: "List documents" };
 
 const STYLE = `
@@ -19,7 +21,7 @@ section,.tiles{margin-top:1rem}section,.tile{background:var(--coat);border-radiu
 .ticks{display:flex;justify-content:space-between;font-size:1.05rem;color:var(--silver);margin-top:.25rem}
 .rows{display:grid;gap:.65rem;margin:0;padding:0;list-style:none;text-align:left}.rows li{display:grid;grid-template-columns:1fr auto;gap:.1rem 1rem;line-height:1.15}.rows b{font-weight:800}.rows i{grid-column:1/-1;height:9px;min-width:3px;background:var(--blue);border-radius:0 4px 4px 0}
 .meter{display:flex;gap:2px;grid-column:1/-1;height:12px;background:color-mix(in srgb,var(--blue) 18%,transparent);border-radius:4px;overflow:hidden}.meter i{min-width:0;height:100%;border-radius:0}.meter i+i{background:var(--silver)}
-.key{display:flex;justify-content:center;gap:1.4rem;font-size:1.1rem;margin:0 0 .8rem}.key span::before{content:"";display:inline-block;width:.8rem;height:.8rem;margin-right:.45rem;background:var(--blue);border-radius:2px}.key span+span::before{background:var(--silver)}
+.key{display:flex;flex-wrap:wrap;justify-content:center;gap:1.4rem;font-size:1.1rem;margin:0 0 .8rem}.key span{white-space:nowrap}.key span::before{content:"";display:inline-block;width:.8rem;height:.8rem;margin-right:.45rem;background:var(--blue);border-radius:2px}.key span+span::before{background:var(--silver)}
 details{margin-top:1rem}summary{cursor:pointer;font-weight:800}table{width:100%;border-collapse:collapse;margin-top:.8rem;font-variant-numeric:tabular-nums}th,td{padding:.3rem .5rem;border-top:1px solid var(--line);font-weight:600}
 @media(min-width:761px){.state ul:has(li:nth-child(6)) li{flex-basis:30%}}
 @media(max-width:760px){.tiles{grid-template-columns:1fr 1fr}.pair{grid-template-columns:minmax(0,1fr);gap:0}.chart{gap:1px}}`;
